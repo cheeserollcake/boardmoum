@@ -1,6 +1,7 @@
 /* 모든 페이지가 함께 쓰는 것: 설정 저장, 비밀번호 확인, 대화상자, 홈으로 나가기 */
 const BG = (() => {
   const KEY = 'bg.settings';
+  const VERSION = '1222-2340';                           // 화면에 보이는 버전. 새로 올렸는데 그대로면 예전 파일이 열린 것
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
   const settings = () => ({ lock: false, salt: '', hash: '', design: 'glass', ...load(KEY, {}) });
@@ -72,7 +73,7 @@ const BG = (() => {
       <p class="err" role="alert"></p>
       <div class="row"><button type="button" class="btn sub" data-x>취소</button><button class="btn">저장</button></div>
       ${has ? '<button type="button" class="txt" id="pwDel">비밀번호 지우기</button>' : ''}
-      <p style="font-size:14px;color:var(--mute);margin-top:12px">이 기기의 브라우저에만 저장돼요. 다른 기기는 각각 설정하세요.</p></form>`,
+      <p style="font-size:14px;color:var(--mute);margin-top:12px">이 기기의 브라우저에만 저장돼요. 다른 기기는 각각 설정하세요.<br>버전 ${VERSION}</p></form>`,
       (d, close) => {
         const q = x => d.querySelector(x), err = t => q('.err').textContent = t;
         const mark = () => { applyDesign(design); d.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', b.dataset.d === design)); };
@@ -91,5 +92,5 @@ const BG = (() => {
       });
     if (!saved) applyDesign(settings().design);          // 취소하면 원래 디자인으로
   }
-  return { load, save, esc, rid, digest, dialog, confirm, guardHome, openSettings, applyDesign };
+  return { load, save, esc, rid, digest, dialog, confirm, guardHome, openSettings, applyDesign, version: VERSION };
 })();

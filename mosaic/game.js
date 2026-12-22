@@ -40,12 +40,15 @@ function draw(bagName, src, avoid) {            // 주머니에서 뽑기: 다 �
   let i = bag.findIndex(x => !avoid.includes(x)); if (i < 0) i = 0;
   const v = bag.splice(i, 1)[0]; S.bags[bagName] = bag; return v;
 }
+const LEVELS = [1, 2, 3], levelOf = r => LEVELS.includes(r.cfg.level) ? r.cfg.level : 1;
+const levelPick = r => `<div class="seg">${LEVELS.map(v => `<button type="button" data-lv="${v}" aria-pressed="${levelOf(r) === v}">${v}단계</button>`).join('')}</div>`;
+const wireLevel = r => app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { r.cfg.level = +b.dataset.lv; changed(); });
 function startRound() {
   const r = S.room, used = [];
   r.round++; r.phase = 'play'; r.results = {}; r.ready = []; r.turn = null; r.over = r.force = false; S.inks = {}; S.ballots = {}; S.act = null; clearTimeout(botT); r.order = r.players.map(p => ({ ...p })); r.deal = {};
-  const words = S.practice === 'friends' ? Object.keys(SAMPLES) : WORDS;
+  const lv = levelOf(r), words = S.practice === 'friends' ? Object.keys(SAMPLES) : WORDS[lv]; r.level = lv;
   for (const p of S.practice === 'all' ? r.order.slice(0, 1) : r.order) {
-    const w = draw('w', words, used); used.push(w);
+    const w = draw('w' + (S.practice === 'friends' ? 'f' : lv), words, used); used.push(w);
     r.deal[p.id] = { w, type: draw('l', Object.keys(LAYOUTS), []), pieces: shuffle([0, 1, 2, 3, 4, 5]) };
   }
   S.near = 'bot' + Math.floor(Math.random() * (r.order.length - 1));   // 연습: 비슷한 답을 쓸 가상 친구
@@ -94,7 +97,7 @@ function act(id, a) {                           // 답, 투표 요청, 투표를
   const w = r.deal[t.id].w;
   if (a.do === 'answer' && t.stage === 'guess' && id === t.id) {
     t.guess = String(a.guess || '').trim().slice(0, 20); t.w = w;
-    if (!t.guess) endAct('no'); else if (norm(t.guess) === norm(w)) endAct('ok'); else t.stage = 'ask';
+    if (!t.guess) endAct('no'); else if (answersOf(w).some(x => norm(x) === norm(t.guess))) endAct('ok'); else t.stage = 'ask';
   } else if (a.do === 'ask' && t.stage === 'ask' && id === t.id) {
     if (a.yes && voters(t).length) t.stage = 'vote'; else endAct('no');
   } else if (a.do === 'vote' && t.stage === 'vote' && !t.voted.includes(id) && voters(t).some(p => p.id === id)) {
@@ -198,7 +201,7 @@ function swapBook() {                           // 내 것은 넘기고, 이번 
 }
 function practice() {
   const o = BG.load('bg.mosaic.practice', {});
-  S = { code: '', host: true, practice: o.mode || 'split', bags: {}, book: null, room: { code: '', v: 1, phase: 'lobby', round: 0, score: 0, pts: {}, players: [], out: [], order: [], deal: {}, results: {}, cfg: { sec: o.sec || 30 } } };
+  S = { code: '', host: true, practice: o.mode || 'split', bags: {}, book: null, room: { code: '', v: 1, phase: 'lobby', round: 0, score: 0, pts: {}, players: [], out: [], order: [], deal: {}, results: {}, cfg: { sec: o.sec || 30, level: o.level || 1 } } };
   crew(o.n || 4); persist(); status(0); render();
 }
 const crew = n => { const nm = me.name || '나'; S.room.players = [{ id: me.id, name: nm }, ...FRIENDS.filter(f => f !== nm).slice(0, n - 1).map((name, i) => ({ id: 'bot' + i, name }))]; };
@@ -211,14 +214,15 @@ function practiceSetup() {
     <div><b>연습 방식</b>${seg('mode', [['split', '화면 나누기'], ['friends', '가상 친구와'], ['all', '한 권 따라가기']], S.practice)}
     <p style="margin-top:8px">${S.practice === 'split' ? `태블릿 ${n}대를 한 화면에 나눠 놓고 모두 직접 조작해요. 맞히기와 투표까지 실제 게임과 똑같이 움직여요.` : S.practice === 'friends' ? '나는 한 사람만 맡고, 나머지 칸은 가상 친구가 그려요. 스케치북을 넘겨받으며 그리고 마지막에 비밀코드를 맞혀요.' : '스케치북 한 권을 들고 그리는 사람부터 맞히는 사람까지 혼자 다 해 봐요. 진짜 게임과 화면 순서가 똑같아요.'}</p></div>
     <div><b>인원 (나 포함)</b>${seg('n', [3, 4, 5, 6, 7].map(x => [x, x + '명']), n)}</div>
+    ${S.practice === 'friends' ? '' : `<div><b>단어 단계</b>${seg('level', LEVELS.map(x => [x, x + '단계']), levelOf(r))}</div>`}
     <div><b>한 차례 시간</b>${seg('sec', [20, 30, 45, 60].map(x => [x, x + '초']), r.cfg.sec)}</div>
     <p>${share(n)}</p>
     <p class="mute">정답을 비슷하게 써 보면(곰 → 곰돌이) 인정 투표도 연습할 수 있어요.</p>
-    <button class="btn go wide" id="go">연습 시작</button><button class="txt" id="out">연습 끝내기</button></div>`;
+    <button class="btn go wide" id="go">연습 시작</button><button class="txt" id="out">연습 끝내기</button><p class="mute" style="font-size:14px;text-align:center">버전 ${esc(BG.version)}</p></div>`;
   app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
     const k = b.dataset.p, v = b.dataset.v;
-    if (k === 'mode') S.practice = v; else if (k === 'n') crew(+v); else r.cfg.sec = +v;
-    BG.save('bg.mosaic.practice', { mode: S.practice, n: r.players.length, sec: r.cfg.sec }); persist(); render();
+    if (k === 'mode') S.practice = v; else if (k === 'n') crew(+v); else if (k === 'level') r.cfg.level = +v; else r.cfg.sec = +v;
+    BG.save('bg.mosaic.practice', { mode: S.practice, n: r.players.length, sec: r.cfg.sec, level: levelOf(r) }); persist(); render();
   });
   $('#go').onclick = () => S.practice === 'split' ? splitScreen() : startRound(); $('#out').onclick = () => leave();
 }
@@ -226,7 +230,7 @@ function practiceSetup() {
 /* 화면 나누기: 실제 게임 화면을 사람 수만큼 띄우고, 중계 서버 대신 이 페이지가 서로 이어 줌 */
 let stopSplit = null;
 function splitScreen() {
-  const ps = S.room.players.map((p, i) => ({ id: 'sim' + i, name: p.name })), n = ps.length, sec = S.room.cfg.sec, foot = $('#score');
+  const ps = S.room.players.map((p, i) => ({ id: 'sim' + i, name: p.name })), n = ps.length, sec = S.room.cfg.sec, level = levelOf(S.room), foot = $('#score');
   app.innerHTML = `<div class="split"><div class="sbar"><button id="allnext" disabled>모두 다음</button><button id="pause" aria-pressed="false">시간 멈추기</button><button id="quit">끝내기</button></div>
     <div class="cells">${ps.map((p, i) => `<section class="cell surf" data-c="${i}"><button class="chead" data-z="${i}"><b>${esc(p.name)} 스케치북</b><span></span><i>크게</i></button><div class="cv"><iframe title="${esc(p.name)}의 태블릿" src="${esc(SIM_PAGE)}#sim-${i}"></iframe></div></section>`).join('')}</div></div>`;
   const cells = [...app.querySelectorAll('.cell')], fr = cells.map(c => $('iframe', c)), ready = new Set(), stage = Array(n).fill('');
@@ -251,7 +255,7 @@ function splitScreen() {
   const step = () => { const d = stage.includes('draw'), p = stage.includes('pass'), b = $('#allnext'); b.disabled = !d && !p; b.textContent = d ? '모두 다 그렸어요' : p ? '모두 넘겨받기' : '모두 다음'; return d ? 'draw' : p ? 'pass' : ''; };
   const onmsg = e => {
     const i = fr.findIndex(f => f.contentWindow === e.source), m = e.data; if (i < 0 || !m?.sim) return;
-    if (m.sim === 'ready') { ready.add(i); if (ready.size === n) for (let j = n - 1; j >= 0; j--) post(j, { sim: 'init', design: document.documentElement.dataset.design, me: ps[j], host: j === 0, players: ps, sec }); }
+    if (m.sim === 'ready') { ready.add(i); if (ready.size === n) for (let j = n - 1; j >= 0; j--) post(j, { sim: 'init', design: document.documentElement.dataset.design, me: ps[j], host: j === 0, players: ps, sec, level }); }
     else if (m.sim === 'net') fr.forEach((_, j) => j !== i && post(j, { sim: 'net', m: m.m }));
     else if (m.sim === 'stage') { stage[i] = m.stage; $('span', cells[i]).textContent = m.who ? `지금 ${m.who}` : ''; cells[i].dataset.s = m.stage; cells[i].classList.toggle('turn', !!m.turn); step(); }
     else if (m.sim === 'score') { foot.hidden = false; foot.innerHTML = `<b>연습 누계 <span class="score">${+m.total}점</span></b><span class="each">${m.each.map(([a, b]) => `<span>${esc(a)} ${+b}</span>`).join('')}</span>`; }
@@ -273,7 +277,7 @@ function simBoot() {
     if (e.source !== parent) return; const m = e.data;
     if (m?.sim === 'init') {
       BG.applyDesign(m.design); me = m.me; net = { send: x => toParent({ sim: 'net', m: x }), close() { } };
-      S = { code: 'SIM', host: m.host, bags: {}, book: null, room: m.host ? { code: 'SIM', v: 1, phase: 'lobby', round: 0, score: 0, pts: {}, players: m.players, out: [], order: [], deal: {}, results: {}, cfg: { sec: m.sec } } : null };
+      S = { code: 'SIM', host: m.host, bags: {}, book: null, room: m.host ? { code: 'SIM', v: 1, phase: 'lobby', round: 0, score: 0, pts: {}, players: m.players, out: [], order: [], deal: {}, results: {}, cfg: { sec: m.sec, level: m.level } } : null };
       links = 1; if (m.host) startRound(); else render();
     } else if (!S) return;
     else if (m?.sim === 'net') onMsg(m.m);
@@ -304,7 +308,7 @@ async function askLeave() {
 const setName = n => { me.name = n.trim().slice(0, 8); BG.save('bg.mosaic.me', me); return me.name; };
 function create() {
   const code = newCode();
-  S = { code, host: true, bags: {}, book: null, room: { code, v: 1, phase: 'lobby', round: 0, score: 0, pts: {}, players: [{ ...me }], out: [], order: [], deal: {}, results: {}, cfg: { sec: 30 } } };
+  S = { code, host: true, bags: {}, book: null, room: { code, v: 1, phase: 'lobby', round: 0, score: 0, pts: {}, players: [{ ...me }], out: [], order: [], deal: {}, results: {}, cfg: { sec: 30, level: 1 } } };
   persist(); connect(); render();
 }
 function join(code) {
@@ -335,10 +339,10 @@ function lobby() {
   let qr = '';
   if (host) { const q = qrcode(0, 'M'); q.addData(location.href.split('#')[0] + '#' + r.code); q.make(); qr = q.createSvgTag({ scalable: true, margin: 0 }); }
   app.innerHTML = `<div class="box">
-    <div class="invite">${SIM ? '' : host ? `<div class="qr">${qr}</div>` : ''}<div ${SIM ? 'hidden' : ''}><p>방 코드</p><p class="codeview">${esc(r.code)}</p><p class="mute">${host ? 'QR을 카메라로 비추거나 코드를 입력하면 들어와요.' : '방장이 순서를 정하고 시작할 때까지 기다려요.'}</p></div></div>
+    <div class="invite">${SIM ? '' : host ? `<div class="qr">${qr}</div>` : ''}<div ${SIM ? 'hidden' : ''}><p>방 코드</p><p class="codeview">${esc(r.code)}</p><p class="mute">${host ? 'QR을 카메라로 비추거나 코드를 입력하면 들어와요.' : `방장이 순서를 정하고 시작할 때까지 기다려요. 단어는 ${levelOf(r)}단계예요.`}</p></div></div>
     <div><h3 style="font-size:23px;margin-bottom:8px">순서 (${n}명)</h3><ol class="list">${r.players.map((p, i) => `<li class="surf"><span class="n">${i + 1}</span><b>${esc(p.name)}${p.id === me.id ? ' (나)' : ''}</b>${host ? `<button class="ic" data-m="${i},-1" aria-label="${esc(p.name)} 위로" ${i ? '' : 'disabled'}>▲</button><button class="ic" data-m="${i},1" aria-label="${esc(p.name)} 아래로" ${i < n - 1 ? '' : 'disabled'}>▼</button>${p.id !== me.id ? `<button class="ic" data-k="${i}" aria-label="${esc(p.name)} 내보내기">✕</button>` : ''}` : ''}</li>`).join('')}</ol>
     <p class="mute" style="margin-top:8px">스케치북은 1번 → 2번 → … 순서로 넘기고, 마지막 사람은 1번에게 넘겨요.</p></div>
-    ${host ? `<div><b>한 차례 시간</b><div class="seg">${[20, 30, 45, 60].map(s => `<button data-s="${s}" aria-pressed="${r.cfg.sec === s}">${s}초</button>`).join('')}</div></div>
+    ${host ? `<div><b>단어 단계</b>${levelPick(r)}</div><div><b>한 차례 시간</b><div class="seg">${[20, 30, 45, 60].map(s => `<button data-s="${s}" aria-pressed="${r.cfg.sec === s}">${s}초</button>`).join('')}</div></div>
     <p>${n < 2 ? '두 명 이상 모이면 시작할 수 있어요.' : share(n)}</p>
     <button class="btn go wide" id="go" ${n < 2 ? 'disabled' : ''}>게임 시작</button>` : ''}
     ${r.round && host ? '<button class="txt" id="zero">누계 점수를 0점으로</button>' : ''}
@@ -346,7 +350,7 @@ function lobby() {
   app.scrollTop = top;
   $('#out').onclick = askLeave;
   if (!host) return;
-  $('#go').onclick = startRound;
+  $('#go').onclick = startRound; wireLevel(r);
   if ($('#zero')) $('#zero').onclick = () => { r.score = 0; r.pts = {}; changed(); };
   app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const [i, d] = b.dataset.m.split(',').map(Number); [r.players[i], r.players[i + d]] = [r.players[i + d], r.players[i]]; changed(); });
   app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { r.out.push(r.players.splice(+b.dataset.k, 1)[0].id); changed(); });
@@ -515,11 +519,12 @@ function turnScreen() {
 }
 function doneScreen() {                         // 모두 맞힌 뒤
   const r = S.room, L = r.order.map(p => [p, r.results[bookOf(p.id)], r.deal[bookOf(p.id)]]).filter(x => x[1]), ok = L.filter(x => x[1].st !== 'no').length, owner = r.order.find(p => p.id === S.book.owner), top = app.scrollTop;
-  app.innerHTML = `<div class="box"><h2>${r.round}라운드 결과</h2><p style="font-size:19px">스케치북 ${L.length}권 중 <b>${ok}권</b>을 맞혔어요.</p>
+  app.innerHTML = `<div class="box"><h2>${r.round}라운드 결과</h2>${S.practice === 'friends' ? '' : `<p class="mute">이번 단어: ${r.level}단계</p>`}<p style="font-size:19px">스케치북 ${L.length}권 중 <b>${ok}권</b>을 맞혔어요.</p>
     <ol class="list">${L.map(([p, x, d]) => `<li class="surf"><b>${esc(p.name)}</b><span class="mute" style="text-align:right">${esc(d.w)}${x.st === 'ok' ? '' : `, 쓴 답: ${esc(x.guess) || '없음'}`}</span><span class="n" style="${x.st === 'no' ? 'background:var(--field);color:var(--mute)' : ''}">${x.st === 'no' ? '0' : '+1'}</span></li>`).join('')}</ol>
     ${S.practice ? tip('실제로는 기기를 주인에게 돌려주고 다음 라운드를 시작해요.') : `<p><b>${esc(owner.name)}</b> 님에게 이 기기를 돌려주세요.</p>`}
-    ${S.host ? `<button class="btn go wide" id="nr">${S.practice ? '한 번 더 연습' : '다음 라운드'}</button><button class="btn sub wide" id="lb">${S.practice ? '연습 설정 바꾸기' : '대기실로 (순서 바꾸기)'}</button>` : '<p class="mute">방장이 다음 라운드를 시작하면 자동으로 넘어가요.</p>'}${outBtn()}</div>`;
+    ${S.host ? `${S.practice === 'friends' ? '' : `<div><b>다음 라운드 단어 단계</b>${levelPick(r)}</div>`}<button class="btn go wide" id="nr">${S.practice ? '한 번 더 연습' : '다음 라운드'}</button><button class="btn sub wide" id="lb">${S.practice ? '연습 설정 바꾸기' : '대기실로 (순서 바꾸기)'}</button>` : `<p class="mute">방장이 다음 라운드를 시작하면 자동으로 넘어가요. 다음 단어는 ${levelOf(r)}단계예요.</p>`}${outBtn()}</div>`;
   app.scrollTop = top; $('#out').onclick = askLeave;
+  wireLevel(r);
   if ($('#nr')) { $('#nr').onclick = startRound; $('#lb').onclick = () => { r.phase = 'lobby'; changed(); }; }
 }
 
