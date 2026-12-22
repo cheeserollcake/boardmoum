@@ -37,10 +37,12 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .tabs{display:flex;gap:6px}.tabs i{font:400 20px/40px Jua,sans-serif;width:40px;border-radius:0 0 9px 9px;background:#35558f;color:#b9cbea}.tabs .ok{background:#f3c795;color:#5c3510}.tabs .now{background:var(--coral);color:#fff}
 .cnt{font:400 130px/1 Jua,sans-serif}
 .pic{display:grid;place-items:center;padding:6px}.pic canvas{width:100%;height:auto;cursor:default}
+.tip{background:#fff3d6;color:#4a3208;border-radius:11px;padding:11px 14px;text-align:left;font-size:15px}.tip b{display:block}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}.gal figure{margin:0}.gal canvas{width:100%;display:block;border:3px solid var(--blue)}.gal figcaption{text-align:center;font-weight:600;margin-top:4px}
 .score{font:400 60px/1 Jua,sans-serif;color:var(--blue)}
 </style></head><body>
 <div id="bar"><button id="home">홈페이지로</button><h1>모자이크</h1><span id="net" role="status"></span></div>
 <div id="app"></div>
 <script src="../common/app.js"></script><script src="../vendor/mqtt.min.js"></script><script src="../vendor/qrcode.js"></script>
-<script src="words.js"></script><script src="net.js"></script><script src="game.js"></script>
+<script src="words.js"></script><script src="samples.js"></script><script src="net.js"></script><script src="game.js"></script>
 </body></html>

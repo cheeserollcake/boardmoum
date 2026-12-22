@@ -36,8 +36,9 @@ function draw(bagName, src, avoid) {            // 주머니에서 뽑기: 다 �
 function startRound() {
   const r = S.room, used = [];
   r.round++; r.phase = 'play'; r.results = {}; r.order = r.players.map(p => ({ ...p })); r.deal = {};
-  for (const p of r.order) {
-    const w = draw('w', WORDS, used); used.push(w);
+  const words = S.practice === 'friends' ? Object.keys(SAMPLES) : WORDS;
+  for (const p of S.practice === 'all' ? r.order.slice(0, 1) : r.order) {
+    const w = draw('w', words, used); used.push(w);
     r.deal[p.id] = { w, type: draw('l', Object.keys(LAYOUTS), []), pieces: shuffle([0, 1, 2, 3, 4, 5]) };
   }
   changed();
@@ -84,8 +85,52 @@ function onMsg(m) {
 function sync() {                               // 새 라운드가 오면 새 스케치북을 폄
   const r = S.room;
   if (r.phase === 'play' && r.deal[me.id] && S.book?.round !== r.round)
-    S.book = { round: r.round, turn: 0, stage: 'count', endAt: Date.now() + 3000, ink: {}, deal: r.deal[me.id], order: r.order, cfg: r.cfg };
+    S.practice === 'friends' ? friendBooks(r) : S.book = newBook(r, me.id);
 }
+const newBook = (r, owner) => ({ owner, round: r.round, turn: 0, stage: 'count', endAt: Date.now() + 3000, ink: {}, deal: r.deal[owner], order: r.order, cfg: r.cfg });
+
+/* ---------- 연습 모드 (혼자, 인터넷 연결 없이) ----------
+   friends: 나는 한 자리에 앉고 나머지는 가상 친구. 스케치북이 실제처럼 돌아옴
+   all:     스케치북 한 권을 들고 모든 사람 역할을 차례로 해 봄 */
+const FRIENDS = ['지우', '하준', '서연', '도윤', '수아', '민재'];
+const heldBy = (order, cfg, turn) => order.find(p => holder(order, cfg, p.id, turn).id === me.id).id;
+function friendBooks(r) {
+  const { turns } = plan(r.order, r.cfg); S.books = {};
+  for (const p of r.order) {
+    const b = S.books[p.id] = newBook(r, p.id);
+    for (let t = 0; t < turns; t++) if (holder(r.order, r.cfg, p.id, t).id !== me.id) b.ink[b.deal.pieces[t]] = '@';   // '@' = 가상 친구가 그린 칸
+  }
+  S.book = S.books[heldBy(r.order, r.cfg, 0)];
+}
+function swapBook() {                           // 내 것은 넘기고, 이번 차례에 내게 오는 것을 받음
+  const o = S.book; S.books[o.owner] = o;
+  S.book = S.books[heldBy(o.order, o.cfg, o.turn)]; S.book.turn = o.turn;
+}
+function practice() {
+  const o = BG.load('bg.mosaic.practice', {});
+  S = { code: '', host: true, practice: o.mode || 'friends', bags: {}, book: null, room: { code: '', v: 1, phase: 'lobby', round: 0, score: 0, players: [], out: [], order: [], deal: {}, results: {}, cfg: { sec: o.sec || 30, fill: !!o.fill } } };
+  crew(o.n || 4); persist(); status(0); render();
+}
+const crew = n => { const nm = me.name || '나'; S.room.players = [{ id: me.id, name: nm }, ...FRIENDS.filter(f => f !== nm).slice(0, n - 1).map((name, i) => ({ id: 'bot' + i, name }))]; };
+function practiceSetup() {
+  const r = S.room, n = r.players.length, { drawers, turns } = plan(r.players, r.cfg);
+  const seg = (k, list, now) => `<div class="seg">${list.map(([v, t]) => `<button data-p="${k}" data-v="${v}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
+  app.innerHTML = `<div class="box"><div><h2>혼자 연습하기</h2><p class="mute">방을 만들지 않고 이 기기 하나로 해 봐요.</p></div>
+    <div><b>연습 방식</b>${seg('mode', [['friends', '가상 친구와'], ['all', '모든 사람 역할']], S.practice)}
+    <p style="margin-top:8px">${S.practice === 'friends' ? '나는 한 사람만 맡고, 나머지 칸은 가상 친구가 그려요. 스케치북을 넘겨받으며 그리고 마지막에 비밀코드를 맞혀요.' : '스케치북 한 권을 들고 그리는 사람부터 맞히는 사람까지 혼자 다 해 봐요. 진짜 게임과 화면 순서가 똑같아요.'}</p></div>
+    <div><b>인원 (나 포함)</b>${seg('n', [3, 4, 5, 6, 7].map(x => [x, x + '명']), n)}</div>
+    <div><b>한 차례 시간</b>${seg('sec', [20, 30, 45, 60].map(x => [x, x + '초']), r.cfg.sec)}</div>
+    ${drawers < 6 ? `<div><b>사람이 모자라 남는 칸</b>${seg('fill', [[0, '비워 두기'], [1, '돌아가며 더 그리기']], +r.cfg.fill)}</div>` : ''}
+    <p>스케치북마다 ${drawers}명이 ${turns}칸을 그리고, 그다음 사람이 맞혀요.</p>
+    <button class="btn go wide" id="go">연습 시작</button><button class="txt" id="out">연습 끝내기</button></div>`;
+  app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+    const k = b.dataset.p, v = b.dataset.v;
+    if (k === 'mode') S.practice = v; else if (k === 'n') crew(+v); else if (k === 'sec') r.cfg.sec = +v; else r.cfg.fill = v === '1';
+    BG.save('bg.mosaic.practice', { mode: S.practice, n: r.players.length, sec: r.cfg.sec, fill: r.cfg.fill }); persist(); render();
+  });
+  $('#go').onclick = startRound; $('#out').onclick = () => leave();
+}
+const tip = t => S.practice ? `<p class="tip"><b>연습 도움말</b> ${t}</p>` : '';
 async function connect() {
   const code = S.code; net?.close(); net = null; status(0);
   const n = await openNet(code, onMsg, k => { status(k); if (k) S?.host ? push() : hello(); });
@@ -93,13 +138,14 @@ async function connect() {
   net = n; clearInterval(beat);
   beat = setInterval(() => { if (S && !S.host) hello(); }, 3000);
 }
-const status = n => { links = n; $('#net').textContent = S ? (n ? '연결됨' : '연결 중…') : ''; };
+const status = n => { links = n; $('#net').textContent = S?.practice ? '연습 모드' : S ? (n ? '연결됨' : '연결 중…') : ''; };
 function leave(msg) {
   net?.close(); net = null; clearInterval(beat); clearInterval(tick); clearTimeout(joinFail);
   S = null; persist(); status(0); if (location.hash) history.replaceState(history.state, '', location.pathname);
   menu(msg);
 }
 async function askLeave() {
+  if (S.practice) { if (await BG.confirm('연습을 끝낼까요?', '연습 점수와 그림이 사라져요.', '끝내기')) leave(); return; }
   if (!await BG.confirm('방에서 나갈까요?', S.host ? '방장이 나가면 방이 닫히고 점수가 사라져요.' : '이 기기의 그림이 사라져요.', '나가기')) return;
   await net?.send(S.host ? { t: 'end' } : { t: 'bye', id: me.id }); leave();
 }
@@ -122,11 +168,13 @@ function menu(msg = '') {
     <p class="err" role="alert">${esc(msg)}</p>
     <label class="f" style="margin:0">이름<input class="in" id="name" maxlength="8" autocomplete="off" value="${esc(me.name)}"></label>
     ${pre ? '' : '<button type="button" class="btn go wide" id="mk">방 만들기</button>'}
+    ${pre ? '' : '<button type="button" class="btn sub wide" id="solo">혼자 연습하기</button>'}
     <label class="f" style="margin:0">방 코드<input class="in jua" id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="6자리" style="letter-spacing:.15em;font-size:26px" value="${esc(pre)}"></label>
     <button class="btn wide">코드로 들어가기</button>
     ${pre ? '' : '<p class="mute">방장 화면의 QR을 기기 카메라로 비추면 코드가 자동으로 들어가요.</p>'}</form>`;
   const err = t => $('.err').textContent = t, named = () => setName($('#name').value) || (err('이름을 먼저 써 주세요.'), $('#name').focus(), '');
   $('#code').oninput = e => { if (!e.isComposing) e.target.value = cleanCode(e.target.value); };
+  if ($('#solo')) $('#solo').onclick = () => { setName($('#name').value); practice(); };
   if ($('#mk')) $('#mk').onclick = () => named() && create();
   $('#f').onsubmit = e => { e.preventDefault(); if (!named()) return; const c = cleanCode($('#code').value); c.length === 6 ? join(c) : err('방 코드 6자리를 써 주세요.'); };
 }
@@ -171,7 +219,7 @@ function paint(cv, book, view, only) {          // only가 있으면 그 칸만 
     }
     x.fillStyle = '#fff'; x.fillRect(a, b, w, h);
     x.save(); x.beginPath(); x.rect(a, b, w, h); x.clip();
-    for (const s of book.ink[i] || []) stroke(x, s, 0);
+    for (const s of book.ink[i] === '@' ? SAMPLES[book.deal.w] || [] : book.ink[i] || []) stroke(x, s, 0);
     x.restore();
   }
   x.strokeStyle = '#9db7de'; x.lineWidth = Math.max(10, 1.5 / k);
@@ -193,7 +241,7 @@ function beep(f, d = .15) {
 /* ---------- 화면: 차례 ---------- */
 let ro = null;
 function drawScreen() {
-  const b = S.book, piece = b.deal.pieces[b.turn], who = holder(b.order, b.cfg, me.id, b.turn), ink = b.ink[piece] ||= [];
+  const b = S.book, piece = b.deal.pieces[b.turn], who = holder(b.order, b.cfg, b.owner, b.turn), ink = b.ink[piece] ||= [];
   const total = plan(b.order, b.cfg).turns;
   app.innerHTML = `<div class="play"><div class="info"><div class="secret">비밀코드 (${esc(who.name)}, ${b.turn + 1}/${total})<strong>${esc(b.deal.w)}</strong></div>${mini(b.deal.type, piece)}<div class="sec" role="timer"></div><div class="tbar"><i></i></div></div>
     <div class="stage"><canvas id="cv" aria-label="그림 그리는 칸"></canvas></div>
@@ -211,7 +259,7 @@ function drawScreen() {
     cv.style.width = view[2] * k + 'px'; cv.style.height = view[3] * k + 'px'; cv.width = Math.round(view[2] * k * d); cv.height = Math.round(view[3] * k * d);
     paint(cv, b, view, piece);
   };
-  ro?.disconnect(); ro = new ResizeObserver(fit); ro.observe(stage);
+  ro?.disconnect(); ro = new ResizeObserver(fit); ro.observe(stage); fit();
   const setTool = t => { tool = t; app.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x.dataset.t === t)); };
   app.querySelectorAll('[data-t]').forEach(x => x.onclick = () => setTool(x.dataset.t)); setTool('thin');
   const pt = e => { const q = cv.getBoundingClientRect(); return [Math.round(view[0] + (e.clientX - q.left) / q.width * view[2]), Math.round(view[1] + (e.clientY - q.top) / q.height * view[3])]; };
@@ -240,24 +288,28 @@ function beginTurn() { const b = S.book; b.stage = 'draw'; b.endAt = Date.now() 
 const tabs = (b, total) => `<div class="tabs" aria-hidden="true">${Array.from({ length: total }, (_, i) => `<i class="${i < b.turn ? 'ok' : i === b.turn ? 'now' : ''}">${i + 1}</i>`).join('')}</div>`;
 
 function countScreen() {
-  const b = S.book, first = holder(b.order, b.cfg, me.id, 0);
-  app.innerHTML = `<div class="pass"><div class="box"><h2>${esc(first.name)} 님,<br>첫 칸을 그려요</h2><div class="cnt"></div><p>비밀코드는 소리 내어 읽지 마세요.</p></div></div>`;
+  const b = S.book, first = holder(b.order, b.cfg, b.owner, 0);
+  app.innerHTML = `<div class="pass"><div class="box"><h2>${esc(first.name)} 님,<br>첫 칸을 그려요</h2><div class="cnt"></div><p>비밀코드는 소리 내어 읽지 마세요.</p>${tip('비밀코드를 보고 열린 칸에 들어갈 부분만 그려요. 실제로는 모두가 동시에 자기 스케치북을 그려요.')}</div></div>`;
   const run = () => { const s = Math.ceil((b.endAt - Date.now()) / 1000); if (s <= 0) { clearInterval(tick); beginTurn(); } else if ($('.cnt')) $('.cnt').textContent = s; };
   clearInterval(tick); tick = setInterval(run, 100); run();
 }
 function passScreen() {
   const b = S.book, { turns } = plan(b.order, b.cfg), fin = b.turn >= turns;
-  const next = holder(b.order, b.cfg, me.id, b.turn), prev = holder(b.order, b.cfg, me.id, b.turn - 1), same = next.id === prev.id;
-  app.innerHTML = `<div class="pass"><div class="box">${tabs(b, turns)}<h2>${same ? `${esc(next.name)} 님이<br>이어서 그려요` : `${esc(next.name)} 님에게<br>넘겨주세요`}</h2>
+  const next = holder(b.order, b.cfg, b.owner, b.turn), prev = holder(b.order, b.cfg, b.owner, b.turn - 1), same = next.id === prev.id;
+  const fr = S.practice === 'friends', from = fr && b.order.find(p => p.id === heldBy(b.order, b.cfg, b.turn)).name;
+  const head = same ? `${esc(next.name)} 님이<br>이어서 그려요` : fr ? `${esc(from)} 님의<br>스케치북을 받았어요` : `${esc(next.name)} 님에게<br>넘겨주세요`;
+  const help = fr ? (same ? '그릴 사람이 나뿐이라 이어서 그려요.' : `내가 그리던 스케치북은 ${esc(next.name)} 님에게 갔어요. ` + (fin ? '이 스케치북은 내가 한 번도 못 본 거예요. 비밀코드를 맞혀 보세요.' : '앞사람이 그린 칸은 가려져 있어요.'))
+    : `지금부터 ${esc(next.name)} 님 역할이에요. ` + (fin ? '실제로 맞히는 사람은 비밀코드를 모르는 상태예요.' : '앞에서 그린 칸은 가려져서 보이지 않아요.');
+  app.innerHTML = `<div class="pass"><div class="box">${tabs(b, turns)}<h2>${head}</h2>
     <p>${fin ? '이제 그림을 모두 모아 비밀코드를 맞힐 차례예요.' : '받은 사람이 버튼을 누르면 바로 시간이 흘러요.'}</p>
-    <button class="btn go" id="nx" disabled style="font-size:26px;min-height:72px;padding:12px 34px">${fin ? '그림 확인하기' : '다음 그리기'}</button><button class="txt" id="out">방 나가기</button></div></div>`;
+    <button class="btn go" id="nx" disabled style="font-size:26px;min-height:72px;padding:12px 34px">${fin ? '그림 확인하기' : '다음 그리기'}</button>${tip(help)}<button class="txt" id="out">${S.practice ? '연습 끝내기' : '방 나가기'}</button></div></div>`;
   setTimeout(() => { if ($('#nx')) $('#nx').disabled = false; }, 1200);   // 그리던 손이 실수로 누르는 것 방지
-  $('#nx').onclick = () => { if (fin) { b.stage = 'view'; persist(); render(); } else beginTurn(); };
+  $('#nx').onclick = () => { if (fr) swapBook(); if (fin) { S.book.stage = 'view'; persist(); render(); } else beginTurn(); };
   $('#out').onclick = askLeave;
 }
 const picture = () => { const cv = $('.pic canvas'); cv.width = 1200; cv.height = 900; paint(cv, S.book, [0, 0, W, H], null); };
 function viewScreen() {
-  const b = S.book, who = holder(b.order, b.cfg, me.id, b.turn);
+  const b = S.book, who = holder(b.order, b.cfg, b.owner, b.turn);
   app.innerHTML = `<form class="box" style="width:min(760px,100%);gap:14px"><div class="pic"><canvas role="img" aria-label="함께 그린 그림"></canvas></div>
     <label class="f" style="margin:0">${esc(who.name)} 님, 무엇을 그린 걸까요?<input class="in" id="ans" autocomplete="off" maxlength="20" placeholder="비밀코드"></label>
     <p class="err" role="alert" style="min-height:0"></p><button class="btn go wide">정답 확인</button><p class="mute">기회는 한 번이에요. 맞히면 팀 점수 +1점!</p></form>`;
@@ -271,17 +323,20 @@ function viewScreen() {
 }
 function doneScreen() {
   const b = S.book, r = S.room, cur = r.round === b.round, done = Object.keys(r.results).length, all = r.order.length, top = app.scrollTop;
-  const owner = b.order.find(p => p.id === me.id), left = r.order.filter(p => !r.results[p.id]);
+  const mine = S.practice === 'friends' ? Object.values(S.books).filter(x => x.owner !== b.owner && Object.values(x.ink).some(i => i !== '@')) : [];
+  const owner = b.order.find(p => p.id === b.owner), left = S.practice ? [] : r.order.filter(p => !r.results[p.id]);
   app.innerHTML = `<div class="box" style="width:min(760px,100%);gap:14px"><h2 style="color:${b.ok ? 'var(--blue)' : 'var(--coral)'}">${b.ok ? '정답! +1점' : '아쉬워요'}</h2>
     <p style="font-size:19px">비밀코드는 <b>${esc(b.deal.w)}</b>${b.ok ? '' : `, 적은 답은 <b>${esc(b.guess)}</b>`}</p>
     <div class="pic"><canvas role="img" aria-label="함께 그린 그림"></canvas></div>
-    <div class="row" style="align-items:center"><div><p>팀 점수</p><p class="score">${r.score}점</p></div><div><p>${r.round}라운드</p><p>스케치북 ${all}권 중 ${done}권 확인</p>${left.length ? `<p class="mute">남은 스케치북: ${left.map(p => esc(p.name)).join(', ')}</p>` : ''}</div></div>
-    <p><b>${esc(owner.name)}</b> 님에게 이 기기를 돌려주세요.</p>
-    ${S.host ? `<button class="btn go wide" id="nr">${left.length ? '기다리지 않고 다음 라운드' : '다음 라운드'}</button><button class="btn sub wide" id="lb">대기실로 (순서 바꾸기)</button>` : `<p class="mute">${cur ? '방장이 다음 라운드를 시작하면 자동으로 넘어가요.' : ''}</p>`}
-    <button class="txt" id="out">방 나가기</button></div>`;
+    <div class="row" style="align-items:center"><div><p>${S.practice ? '연습 점수' : '팀 점수'}</p><p class="score">${r.score}점</p></div><div><p>${r.round}라운드</p>${S.practice ? '' : `<p>스케치북 ${all}권 중 ${done}권 확인</p>`}${left.length ? `<p class="mute">남은 스케치북: ${left.map(p => esc(p.name)).join(', ')}</p>` : ''}</div></div>
+    ${S.practice ? tip(S.practice === 'friends' ? '실제로는 다른 사람들도 동시에 맞히고, 맞힌 수만큼 팀 점수가 올라가요.' : '실제로는 이 기기를 주인에게 돌려주고 다음 라운드를 시작해요.') : `<p><b>${esc(owner.name)}</b> 님에게 이 기기를 돌려주세요.</p>`}
+    ${mine.length ? `<h3 style="font-size:23px">내가 그린 칸이 들어간 스케치북</h3><div class="gal">${mine.map(x => `<figure><canvas data-o="${x.owner}" width="600" height="450"></canvas><figcaption>${esc(x.deal.w)}</figcaption></figure>`).join('')}</div>` : ''}
+    ${S.host ? `<button class="btn go wide" id="nr">${S.practice ? '한 번 더 연습' : left.length ? '기다리지 않고 다음 라운드' : '다음 라운드'}</button><button class="btn sub wide" id="lb">${S.practice ? '연습 설정 바꾸기' : '대기실로 (순서 바꾸기)'}</button>` : `<p class="mute">${cur ? '방장이 다음 라운드를 시작하면 자동으로 넘어가요.' : ''}</p>`}
+    <button class="txt" id="out">${S.practice ? '연습 끝내기' : '방 나가기'}</button></div>`;
+  app.querySelectorAll('[data-o]').forEach(c => paint(c, S.books[c.dataset.o], [0, 0, W, H], null));
   picture(); app.scrollTop = top; $('#out').onclick = askLeave;
   if (!S.host) return;
-  const sure = async () => !Object.keys(r.results).length || r.order.every(p => r.results[p.id]) || await BG.confirm('아직 끝나지 않은 스케치북이 있어요', '지금 넘어가면 그 스케치북은 점수를 받지 못해요.', '넘어가기');
+  const sure = async () => S.practice || !Object.keys(r.results).length || r.order.every(p => r.results[p.id]) || await BG.confirm('아직 끝나지 않은 스케치북이 있어요', '지금 넘어가면 그 스케치북은 점수를 받지 못해요.', '넘어가기');
   $('#nr').onclick = async () => { if (await sure()) startRound(); };
   $('#lb').onclick = async () => { if (await sure()) { r.phase = 'lobby'; changed(); } };
 }
@@ -291,7 +346,7 @@ function render() {
   if (!S) return menu();
   if (!S.room) { app.innerHTML = `<div class="box"><h2>방을 찾는 중…</h2><p class="codeview">${esc(S.code)}</p><button class="txt" id="out">취소</button></div>`; $('#out').onclick = () => leave(); shown = ''; return; }
   const b = S.book, r = S.room;
-  if (r.phase === 'lobby') { clearInterval(tick); shown = ''; return lobby(); }
+  if (r.phase === 'lobby') { clearInterval(tick); shown = ''; return S.practice ? practiceSetup() : lobby(); }
   if (!r.deal[me.id]) { shown = ''; app.innerHTML = `<div class="box"><h2>게임이 진행 중이에요</h2><p>다음 라운드부터 함께해요. 이 화면을 켜 두세요.</p><button class="txt" id="out">방 나가기</button></div>`; $('#out').onclick = askLeave; return; }
   // 다른 기기 소식이 와도 그리던 화면은 다시 그리지 않음
   const key = [b.round, b.turn, b.stage].join(); if (b.stage !== 'done' && key === shown) return;
@@ -303,7 +358,7 @@ function render() {
 BG.guardHome($('#home'));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S && net) S.host ? push() : hello(); });
 const old = BG.load(SAVE, null), want = cleanCode(decodeURIComponent(location.hash.slice(1)));
-if (old?.room && Date.now() - old.at < 6 * 3600e3 && (!want || want === old.code)) { S = old; sync(); connect(); render(); }
+if (old?.room && Date.now() - old.at < 6 * 3600e3 && (!want || want === old.code)) { S = old; sync(); S.practice ? status(0) : connect(); render(); }
 else menu();
 addEventListener('hashchange', () => { if (!S) menu(); else if (cleanCode(location.hash.slice(1)) !== S.code) location.reload(); });
 }
