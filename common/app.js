@@ -1,0 +1,87 @@
+/* 모든 페이지가 함께 쓰는 것: 설정 저장, 비밀번호 확인, 대화상자, 홈으로 나가기 */
+const BG = (() => {
+  const KEY = 'bg.settings';
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+  const settings = () => load(KEY, { lock: false, salt: '', hash: '' });
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  const digest = async t => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+  const rid = (n = 12) => hex(crypto.getRandomValues(new Uint8Array(n)));
+
+  async function setPassword(pw) {
+    const s = settings(); s.salt = rid(8); s.hash = await digest(s.salt + pw); return save(KEY, s);
+  }
+  const verify = async pw => { const s = settings(); return s.hash === await digest(s.salt + pw); };
+
+  /* 대화상자: html을 띄우고 닫힐 때 값을 돌려줌 */
+  function dialog(html, wire) {
+    return new Promise(done => {
+      const d = document.createElement('dialog');
+      d.innerHTML = html; document.body.append(d);
+      let out = null;
+      const close = v => { out = v; d.close(); };
+      d.addEventListener('close', () => { d.remove(); done(out); });
+      d.querySelectorAll('[data-x]').forEach(b => b.onclick = () => close(null));
+      wire?.(d, close); d.showModal();
+    });
+  }
+  const confirm = (title, text, yes = '확인') => dialog(
+    `<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="row" style="margin-top:20px"><button class="btn sub" data-x>취소</button><button class="btn go" data-y>${esc(yes)}</button></div>`,
+    (d, close) => d.querySelector('[data-y]').onclick = () => close(true));
+
+  const askPassword = why => dialog(
+    `<form><h2>비밀번호 입력</h2><p>${esc(why)}</p><label class="f" style="margin-top:14px">비밀번호<input class="in mask" id="pwAsk" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p class="err" role="alert"></p><div class="row"><button type="button" class="btn sub" data-x>취소</button><button class="btn">확인</button></div></form>`,
+    (d, close) => {
+      const i = d.querySelector('input');
+      d.querySelector('form').onsubmit = async e => {
+        e.preventDefault();
+        if (await verify(i.value)) return close(true);
+        d.querySelector('.err').textContent = '비밀번호가 달라요.'; i.value = ''; i.focus();
+      };
+    });
+
+  const locked = () => { const s = settings(); return !!(s.lock && s.hash); };
+
+  /* 하위 페이지에서 부름: 홈 버튼과 브라우저 뒤로가기를 잠금 설정에 맞춤 */
+  function guardHome(btn, home = '../index.html') {
+    let busy = false;
+    const leave = async () => {
+      if (busy) return; busy = true;
+      const ok = !locked() || await askPassword('홈페이지로 나가려면 비밀번호가 필요해요.');
+      busy = false;
+      if (ok) location.replace(home);
+    };
+    btn.onclick = leave;
+    history.pushState({ g: 1 }, '');
+    addEventListener('popstate', () => { history.pushState({ g: 1 }, ''); setTimeout(leave, 60); });
+  }
+
+  async function openSettings() {
+    if (settings().hash && !await askPassword('설정을 바꾸려면 지금 비밀번호를 입력하세요.')) return;
+    const s = settings(), has = !!s.hash;
+    await dialog(`<form><h2>설정</h2>
+      <label class="f">${has ? '새 비밀번호 (바꿀 때만 입력)' : '비밀번호'}<input class="in mask" id="pw1" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label class="f">비밀번호 한 번 더<input class="in mask" id="pw2" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label class="check"><input type="checkbox" id="lock" ${s.lock ? 'checked' : ''}><span>홈페이지로 돌아가기 막기<small>켜면 게임에서 ‘홈페이지로’를 누를 때 비밀번호를 물어봐요.</small></span></label>
+      <p class="err" role="alert"></p>
+      <div class="row"><button type="button" class="btn sub" data-x>취소</button><button class="btn">저장</button></div>
+      ${has ? '<button type="button" class="txt" id="pwDel">비밀번호 지우기</button>' : ''}
+      <p style="font-size:14px;color:var(--mute);margin-top:12px">이 기기의 브라우저에만 저장돼요. 다른 기기는 각각 설정하세요.</p></form>`,
+      (d, close) => {
+        const q = x => d.querySelector(x), err = t => q('.err').textContent = t;
+        if (has) q('#pwDel').onclick = () => { save(KEY, { lock: false, salt: '', hash: '' }); close(true); };
+        q('form').onsubmit = async e => {
+          e.preventDefault();
+          const a = q('#pw1').value, b = q('#pw2').value, lock = q('#lock').checked;
+          if (a !== b) return err('두 비밀번호가 서로 달라요.');
+          if (lock && !a && !has) return err('막으려면 비밀번호를 먼저 정하세요.');
+          let ok = true;
+          if (a) ok = await setPassword(a);
+          ok = save(KEY, { ...settings(), lock }) && ok;
+          ok ? close(true) : err('이 브라우저에 저장할 수 없어요. 비공개 창인지 확인하세요.');
+        };
+      });
+  }
+  return { load, save, esc, rid, digest, dialog, confirm, guardHome, openSettings };
+})();

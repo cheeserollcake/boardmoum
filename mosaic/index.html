@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>모자이크 - 보드게임 모음</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="../common/style.css">
+<style>
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+#bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--blue);color:#fff;flex:none}
+#bar h1{font-size:22px;flex:1}
+#home{background:#fff;color:var(--ink);border:0;border-radius:9px;min-height:44px;padding:4px 14px;font-weight:600}
+#net{font-size:14px;white-space:nowrap}
+#app{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.box{width:min(560px,100%);margin:auto;padding:22px 18px 32px;display:flex;flex-direction:column;gap:18px}
+.box h2{font-size:32px}
+.codeview{font-family:'Jua',ui-monospace,monospace;font-size:clamp(42px,13vw,64px);letter-spacing:.08em;line-height:1.1;color:var(--blue)}
+.qr{background:#fff;border-radius:14px;padding:14px;width:min(240px,64vw)}.qr svg{display:block;width:100%;height:auto}
+.invite{display:flex;flex-wrap:wrap;gap:18px;align-items:center}.invite>div:last-child{flex:1 1 200px}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.list li{display:flex;align-items:center;gap:10px;background:#fff;border-radius:11px;padding:7px 8px 7px 12px;min-height:58px}
+.list b{flex:1;font-size:18px}.list .n{font-family:Jua,sans-serif;background:#f3c795;color:#5c3510;border-radius:7px;width:34px;height:34px;display:grid;place-items:center;flex:none}
+.ic{width:44px;height:44px;border:0;border-radius:9px;background:var(--sky);font-size:18px;flex:none}.ic:disabled{opacity:.3}
+.seg{display:flex;gap:6px;margin-top:6px}.seg button{flex:1;min-height:46px;border:0;border-radius:9px;background:#fff;padding:4px 6px;box-shadow:inset 0 0 0 2px var(--line)}
+.seg [aria-pressed=true]{background:var(--blue);color:#fff;box-shadow:none;font-weight:600}
+.err:empty{display:none}.mute{color:var(--mute)}
+/* 그리기 화면 */
+.play{flex:1;min-height:0;display:grid;grid-template:"info" auto "stage" minmax(0,1fr) "tools" auto/minmax(0,1fr);gap:8px;padding:8px 10px 10px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.info{grid-area:info;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.secret{flex:1;font-size:15px}.secret strong{display:block;font:400 30px/1.1 Jua,sans-serif;color:var(--coral)}
+.sec{font:400 42px/1 Jua,sans-serif;min-width:58px;text-align:right}.sec.hot{color:var(--coral)}
+.tbar{flex:1 0 100%;height:10px;border-radius:5px;background:#fff;overflow:hidden}.tbar i{display:block;height:100%;background:var(--coral);width:100%}
+.mini{width:60px;height:45px;flex:none}
+.stage{grid-area:stage;display:grid;place-items:center;overflow:hidden;touch-action:none}
+.stage canvas,.pic canvas{display:block;background:#fff;box-shadow:0 0 0 6px var(--blue);border-radius:2px;touch-action:none;cursor:crosshair}
+.tools{grid-area:tools;display:flex;gap:7px}.tools button{flex:1;min-height:50px;border:0;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 2px var(--line);font-weight:600;padding:4px;font-size:15px}
+.tools [aria-pressed=true]{background:var(--ink);color:#fff}.tools .end{background:var(--blue);color:#fff;box-shadow:none;flex:1.4}
+@media(orientation:landscape) and (max-height:520px){.play{grid-template:"info stage" minmax(0,1fr) "tools stage" auto/210px minmax(0,1fr)}.info{align-content:flex-start}.secret{flex:1 0 100%}.sec{flex:1}.tools{flex-wrap:wrap}.tools button{flex:1 0 45%;min-height:42px}#bar{padding:4px 12px}}
+/* 넘기기 화면 */
+.pass{flex:1;background:var(--deep);color:#fff;display:flex}.pass .box{text-align:center;align-items:center;gap:20px}.pass h2{font-size:clamp(30px,8vw,48px)}.pass .txt{color:#cfe0f7}
+.tabs{display:flex;gap:6px}.tabs i{font:400 20px/40px Jua,sans-serif;width:40px;border-radius:0 0 9px 9px;background:#35558f;color:#b9cbea}.tabs .ok{background:#f3c795;color:#5c3510}.tabs .now{background:var(--coral);color:#fff}
+.cnt{font:400 130px/1 Jua,sans-serif}
+.pic{display:grid;place-items:center;padding:6px}.pic canvas{width:100%;height:auto;cursor:default}
+.score{font:400 60px/1 Jua,sans-serif;color:var(--blue)}
+</style></head><body>
+<div id="bar"><button id="home">홈페이지로</button><h1>모자이크</h1><span id="net" role="status"></span></div>
+<div id="app"></div>
+<script src="../common/app.js"></script><script src="../vendor/mqtt.min.js"></script><script src="../vendor/qrcode.js"></script>
+<script src="words.js"></script><script src="net.js"></script><script src="game.js"></script>
+</body></html>

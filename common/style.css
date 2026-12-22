@@ -1,0 +1,30 @@
+@import url('https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;600&display=swap');
+:root{--blue:#1f56b3;--deep:#143a80;--sky:#cfe0f7;--paper:#fff;--ink:#16233d;--mute:#52607a;--kraft:#d8985a;--kraft2:#b87437;--coral:#e4482f;--line:#b9c9e2;--bg:#e6eefa}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 'IBM Plex Sans KR','Apple SD Gothic Neo','Noto Sans KR',sans-serif;word-break:keep-all;overflow-wrap:break-word;-webkit-text-size-adjust:100%}
+h1,h2,h3,.jua{font-family:'Jua','Apple SD Gothic Neo','Noto Sans KR',sans-serif;font-weight:400;line-height:1.2;margin:0}
+p{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.btn{font-family:'Jua','Apple SD Gothic Neo',sans-serif;font-size:19px;line-height:1.2;min-height:52px;padding:10px 22px;border:0;border-radius:12px;background:var(--blue);color:#fff;box-shadow:0 4px 0 var(--deep)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--deep)}
+.btn.go{background:var(--coral);box-shadow:0 4px 0 #a52c18}
+.btn.sub{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.wide{width:100%}
+.txt{background:none;border:0;min-height:44px;padding:6px 10px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
+label.f{display:block;font-weight:600;margin-bottom:14px}
+input.in{display:block;width:100%;margin-top:6px;min-height:50px;padding:8px 14px;font-size:18px;font-weight:400;border:2px solid var(--line);border-radius:10px;background:#fff}
+.mask{-webkit-text-security:disc}
+.err{color:#b52a14;font-weight:600;min-height:1.6em}
+.check{display:flex;gap:12px;align-items:flex-start;padding:12px 0;font-weight:600}
+.check input{width:26px;height:26px;margin:0;flex:none;accent-color:var(--blue)}
+.check small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+dialog{border:0;border-radius:18px;padding:24px;width:min(430px,calc(100vw - 32px));color:var(--ink);background:#fff}
+dialog::backdrop{background:rgba(12,30,66,.6)}
+dialog h2{font-size:26px;margin-bottom:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 120px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

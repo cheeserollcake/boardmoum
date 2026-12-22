@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>보드게임 모음</title><meta name="description" content="기기를 돌려 가며 함께 하는 보드게임 모음">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 4'%3E%3Cpath fill='%231f56b3' d='M0 0h6v4H0z'/%3E%3Cpath fill='%23fff' d='M2 0h2v2H2z'/%3E%3Cpath fill='%23e4482f' d='M4 2h2v2H4z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="common/style.css">
+<style>
+body{background:var(--blue);min-height:100dvh}
+#tiles{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1120px;margin:auto;padding:22px 18px}
+header h1{color:#fff;font-size:clamp(32px,7vw,50px)}
+main{max-width:1120px;margin:auto;padding:6px 18px 48px;display:grid;gap:22px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+.game{display:block;background:#fff;color:var(--ink);text-decoration:none;border-radius:18px;overflow:hidden;box-shadow:0 8px 0 var(--deep);transition:transform .15s}
+.game:hover{transform:translateY(-4px)}
+.game svg{display:block;width:100%;background:var(--kraft)}
+.game div{padding:18px 20px 22px}
+.game h2{font-size:32px;margin-bottom:4px}
+.game p{color:var(--mute)}
+</style></head><body>
+<canvas id="tiles" aria-hidden="true"></canvas>
+<header><h1>보드게임 모음</h1><button class="btn sub" id="set">설정</button></header>
+<main id="games"></main>
+<script src="common/app.js"></script>
+<script>
+/* 새 게임은 이 목록에 한 줄 추가하면 버튼이 생깁니다 */
+const GAMES = [
+  { name: '모자이크', url: 'mosaic/index.html', text: '여섯 조각으로 나뉜 스케치북을 돌려 그리고, 비밀코드를 맞혀요.', art: mosaicArt() },
+];
+function mosaicArt() {
+  const cell = (c, r) => `<rect x="${70 + c * 87}" y="${32 + r * 88}" width="87" height="88" fill="#1f56b3"/><path d="M${70 + c * 87} ${32 + r * 88 + 29}h87m-87 30h87M${70 + c * 87 + 29} ${32 + r * 88}v88m29-88v88" stroke="#4d80d3" stroke-width="2"/>`;
+  return `<svg viewBox="0 0 400 240" role="img" aria-label="세 조각만 열린 스케치북에 물고기 그림이 보이는 모습">
+  <rect x="58" y="20" width="285" height="200" rx="8" fill="#143a80"/><rect x="70" y="32" width="261" height="176" fill="#fff"/>
+  <g fill="none" stroke="#16233d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M92 122c30-58 116-70 166-4l48-40c-10 30-10 58 0 86l-48-40c-50 66-136 56-166-2z"/><path d="M152 92c14 18 14 42 0 62M186 104c10 10 10 26 0 36"/></g><circle cx="122" cy="110" r="6" fill="#16233d"/>
+  ${cell(1, 0)}${cell(0, 1)}${cell(2, 1)}<path d="M157 32v176M244 32v176M70 120h261" stroke="#9db7de" stroke-width="2"/>
+  ${[1, 2, 3, 4, 5, 6].map((n, i) => `<rect x="22" y="${24 + i * 33}" width="38" height="28" rx="6" fill="${n == 3 ? '#e4482f' : '#f3c795'}"/><text x="41" y="${44 + i * 33}" text-anchor="middle" font-family="Jua,sans-serif" font-size="18" fill="${n == 3 ? '#fff' : '#5c3510'}">${n}</text>`).join('')}</svg>`;
+}
+document.getElementById('games').innerHTML = GAMES.map(g => `<a class="game" href="${g.url}">${g.art}<div><h2>${g.name}</h2><p>${g.text}</p></div></a>`).join('');
+document.getElementById('set').onclick = BG.openSettings;
+const cv = document.getElementById('tiles');
+function tiles() {
+  const w = cv.width = innerWidth, h = cv.height = innerHeight, x = cv.getContext('2d'), s = 46, c = ['#1f56b3', '#2360c4', '#1c4fa6', '#2b69cd', '#1a4998'];
+  for (let i = 0; i * s < w; i++) for (let j = 0; j * s < h; j++) { x.fillStyle = c[(i * 7 + j * 13 + i * j * 3) % 5]; x.fillRect(i * s, j * s, s - 3, s - 3); }
+}
+tiles(); addEventListener('resize', tiles);
+</script></body></html>
