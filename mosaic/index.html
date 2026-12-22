@@ -31,7 +31,6 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .stage canvas,.pic canvas{display:block;background:#fff;box-shadow:0 0 0 6px var(--blue);border-radius:2px;touch-action:none;cursor:crosshair}
 .tools{grid-area:tools;display:flex;gap:7px}.tools button{flex:1;min-height:50px;border:0;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 2px var(--line);font-weight:600;padding:4px;font-size:15px}
 .tools [aria-pressed=true]{background:var(--ink);color:#fff}.tools .end{background:var(--blue);color:#fff;box-shadow:none;flex:1.4}
-@media(orientation:landscape) and (max-height:520px){.play{grid-template:"info stage" minmax(0,1fr) "tools stage" auto/210px minmax(0,1fr)}.info{align-content:flex-start}.secret{flex:1 0 100%}.sec{flex:1}.tools{flex-wrap:wrap}.tools button{flex:1 0 45%;min-height:42px}#bar{padding:4px 12px}}
 /* 넘기기 화면 */
 .pass{flex:1;background:var(--deep);color:#fff;display:flex}.pass .box{text-align:center;align-items:center;gap:20px}.pass h2{font-size:clamp(30px,8vw,48px)}.pass .txt{color:#cfe0f7}
 .tabs{display:flex;gap:6px}.tabs i{font:400 20px/40px Jua,sans-serif;width:40px;border-radius:0 0 9px 9px;background:#35558f;color:#b9cbea}.tabs .ok{background:#f3c795;color:#5c3510}.tabs .now{background:var(--coral);color:#fff}
@@ -39,10 +38,35 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .pic{display:grid;place-items:center;padding:6px}.pic canvas{width:100%;height:auto;cursor:default}
 .tip{background:#fff3d6;color:#4a3208;border-radius:11px;padding:11px 14px;text-align:left;font-size:15px}.tip b{display:block}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}.gal figure{margin:0}.gal canvas{width:100%;display:block;border:3px solid var(--blue)}.gal figcaption{text-align:center;font-weight:600;margin-top:4px}
-.score{font:400 60px/1 Jua,sans-serif;color:var(--blue)}
+#score{flex:none;display:flex;align-items:center;gap:14px;padding:7px 12px calc(7px + env(safe-area-inset-bottom));background:#fff;border-top:3px solid var(--blue)}
+#score>b{font:400 18px/1.2 Jua,sans-serif;white-space:nowrap;flex:none}.score{font-size:26px;color:var(--coral);margin-left:4px}
+.each{display:flex;flex-wrap:wrap;gap:0 12px;font-size:15px;line-height:1.35;color:var(--mute)}.each span{white-space:nowrap}
+.versus{display:flex;gap:10px}.versus div{flex:1;background:#fff;border-radius:12px;padding:10px 14px}.versus strong{display:block;font:400 30px/1.2 Jua,sans-serif;color:var(--coral);overflow-wrap:anywhere}.versus div+div strong{color:var(--blue)}
+.vote{width:min(760px,100%)}.vq{display:flex;flex-direction:column;gap:14px}
+@media(orientation:landscape){.vote{width:min(1160px,100%);display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;padding-block:12px}.vote .pic{order:-1}.vote .pic canvas{width:auto;max-width:100%;max-height:calc(100dvh - 130px)}.vq{gap:10px}}
+.sim #bar,.sim #out{display:none}
+.split{flex:1;min-height:0;display:flex;flex-direction:column;background:#c3d4ee}
+.sbar{display:flex;gap:6px;padding:6px 6px 0;flex:none;flex-wrap:wrap}.sbar button{min-height:44px;border:0;border-radius:9px;background:#fff;padding:4px 12px;font-weight:600;font-size:15px}
+.sbar #allnext{flex:1;background:var(--coral);color:#fff}.sbar #allnext:disabled{background:#fff;color:var(--mute)}.sbar [aria-pressed=true]{background:var(--ink);color:#fff}
+.cells{flex:1;min-height:0;position:relative;overflow:hidden}
+.cell{position:absolute;display:flex;flex-direction:column;border-radius:9px;overflow:hidden;background:var(--bg)}
+.chead{height:30px;flex:none;display:flex;align-items:center;gap:8px;border:0;padding:0 8px;background:#f3c795;color:#4a2b0c;font-size:13px;white-space:nowrap;overflow:hidden;text-align:left}
+.chead{gap:6px}.chead b{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}.chead span{flex:1 0 auto;font-weight:600;color:#8c2413}.chead i{flex:none;font-style:normal;font-size:12px;text-decoration:underline}
+.cell .cv{flex:1;overflow:hidden;position:relative}.cell iframe{border:0;position:absolute;left:0;top:0;transform-origin:0 0;display:block}
+.pass.warn{background:#a52c18}.pass.warn .btn{background:#fff;color:var(--ink);box-shadow:0 4px 0 #6d1a0c}
+@media(max-width:420px){.tools{gap:4px}.tools button{font-size:14px;padding:2px 0;white-space:nowrap;letter-spacing:-.03em}}
+/* 가로로 눕힌 휴대폰 */
+@media(orientation:landscape) and (max-height:520px){
+#bar{padding:2px 12px}#bar h1{font-size:18px}#home{min-height:36px}
+.play{grid-template:"info stage" minmax(0,1fr) "tools stage" auto/240px minmax(0,1fr);gap:6px 8px;padding:5px 10px}
+.info{align-content:flex-start;gap:3px 10px}.secret{flex:1 0 150px;font-size:13px;line-height:1.3}.secret strong{font-size:25px}.mini{width:48px;height:36px}
+.sec{font-size:28px;min-width:38px}.tbar{flex:1}
+.tools{flex-wrap:wrap;gap:5px}.tools button{flex:1 0 30%;min-height:40px;font-size:14px}
+#score{padding:1px 12px}.score{font-size:20px}}
 </style></head><body>
 <div id="bar"><button id="home">홈페이지로</button><h1>모자이크</h1><span id="net" role="status"></span></div>
 <div id="app"></div>
+<footer id="score" hidden></footer>
 <script src="../common/app.js"></script><script src="../vendor/mqtt.min.js"></script><script src="../vendor/qrcode.js"></script>
 <script src="words.js"></script><script src="samples.js"></script><script src="net.js"></script><script src="game.js"></script>
 </body></html>
