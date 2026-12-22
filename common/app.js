@@ -3,7 +3,11 @@ const BG = (() => {
   const KEY = 'bg.settings';
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
-  const settings = () => load(KEY, { lock: false, salt: '', hash: '' });
+  const settings = () => ({ lock: false, salt: '', hash: '', design: 'glass', ...load(KEY, {}) });
+  /* 디자인: glass(글래스모피즘) 또는 clay(클레이). 색과 질감은 common/style.css에 있음 */
+  const applyDesign = d => { document.documentElement.dataset.design = d === 'clay' ? 'clay' : 'glass'; };
+  applyDesign(settings().design);
+  addEventListener('storage', e => { if (e.key === KEY) applyDesign(settings().design); });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
   const digest = async t => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
@@ -59,8 +63,9 @@ const BG = (() => {
 
   async function openSettings() {
     if (settings().hash && !await askPassword('설정을 바꾸려면 지금 비밀번호를 입력하세요.')) return;
-    const s = settings(), has = !!s.hash;
-    await dialog(`<form><h2>설정</h2>
+    const s = settings(), has = !!s.hash; let design = s.design;
+    const saved = await dialog(`<form><h2>설정</h2>
+      <b>디자인</b><div class="seg" style="margin-bottom:20px"><button type="button" data-d="glass">글래스모피즘</button><button type="button" data-d="clay">클레이</button></div>
       <label class="f">${has ? '새 비밀번호 (바꿀 때만 입력)' : '비밀번호'}<input class="in mask" id="pw1" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <label class="f">비밀번호 한 번 더<input class="in mask" id="pw2" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <label class="check"><input type="checkbox" id="lock" ${s.lock ? 'checked' : ''}><span>홈페이지로 돌아가기 막기<small>켜면 게임에서 ‘홈페이지로’를 누를 때 비밀번호를 물어봐요.</small></span></label>
@@ -70,7 +75,9 @@ const BG = (() => {
       <p style="font-size:14px;color:var(--mute);margin-top:12px">이 기기의 브라우저에만 저장돼요. 다른 기기는 각각 설정하세요.</p></form>`,
       (d, close) => {
         const q = x => d.querySelector(x), err = t => q('.err').textContent = t;
-        if (has) q('#pwDel').onclick = () => { save(KEY, { lock: false, salt: '', hash: '' }); close(true); };
+        const mark = () => { applyDesign(design); d.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', b.dataset.d === design)); };
+        d.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { design = b.dataset.d; mark(); }); mark();
+        if (has) q('#pwDel').onclick = () => { save(KEY, { lock: false, salt: '', hash: '', design }); close(true); };
         q('form').onsubmit = async e => {
           e.preventDefault();
           const a = q('#pw1').value, b = q('#pw2').value, lock = q('#lock').checked;
@@ -78,10 +85,11 @@ const BG = (() => {
           if (lock && !a && !has) return err('막으려면 비밀번호를 먼저 정하세요.');
           let ok = true;
           if (a) ok = await setPassword(a);
-          ok = save(KEY, { ...settings(), lock }) && ok;
+          ok = save(KEY, { ...settings(), lock, design }) && ok;
           ok ? close(true) : err('이 브라우저에 저장할 수 없어요. 비공개 창인지 확인하세요.');
         };
       });
+    if (!saved) applyDesign(settings().design);          // 취소하면 원래 디자인으로
   }
-  return { load, save, esc, rid, digest, dialog, confirm, guardHome, openSettings };
+  return { load, save, esc, rid, digest, dialog, confirm, guardHome, openSettings, applyDesign };
 })();

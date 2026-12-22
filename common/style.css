@@ -1,30 +1,57 @@
-@import url('https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;600&display=swap');
-:root{--blue:#1f56b3;--deep:#143a80;--sky:#cfe0f7;--paper:#fff;--ink:#16233d;--mute:#52607a;--kraft:#d8985a;--kraft2:#b87437;--coral:#e4482f;--line:#b9c9e2;--bg:#e6eefa}
+/* 글씨체: 모든 화면 프리텐다드. 파일이 사이트 안(common/fonts)에 있어 어디서 열어도 같음 */
+@import url('fonts/pretendard.css');
+
+/* ===== 디자인 두 가지. 색과 질감은 여기서만 바꾸면 모든 페이지에 적용됨 =====
+   surf 판, sh 판 그림자, pri 기본 버튼, go 강조 버튼, field 입력칸, cover 가려진 그림칸 */
+/* 글래스모피즘: 아이보리 */
+:root{color-scheme:light;
+ --bg:#fbf9f2;--ink:#2b2f3d;--mute:#626473;--blue:#345fa8;--coral:#bd3f55;
+ --surf:rgba(255,255,255,.58);--edge:1px solid #fff;--sh:0 8px 24px rgba(120,102,62,.15),0 1px 3px rgba(120,102,62,.1),inset 0 1px 0 #fff;--blur:blur(18px) saturate(1.4);
+ --pri:rgba(58,99,172,.9);--pri-sh:0 6px 16px rgba(58,99,172,.24),inset 0 1px 0 rgba(255,255,255,.5);
+ --go:rgba(196,70,90,.9);--go-sh:0 6px 16px rgba(196,70,90,.24),inset 0 1px 0 rgba(255,255,255,.5);
+ --field:rgba(255,255,255,.8);--field-sh:inset 0 1px 4px rgba(120,102,62,.26);
+ --chip:rgba(255,255,255,.85);--on:#3a4257;--tip:rgba(255,241,196,.75);--warn:#fbe4e2;--panel:rgba(253,251,245,.86);
+ --r:20px;--rs:13px;--cover:#eadfc6;--cover2:#f3ebd9;--frame:#d9c9a5;--grid:#e0d5bd;--art:#f3ecdc;--lift:translateY(1px)}
+/* 클레이: 연한 하늘색 */
+:root[data-design=clay]{
+ --bg:#dcecfa;--ink:#1d3250;--mute:#4c6382;--blue:#2261ad;--coral:#bb3560;
+ --surf:#f1f8ff;--edge:0 solid transparent;--sh:7px 9px 20px rgba(88,132,180,.3),inset -5px -6px 11px rgba(110,160,212,.2),inset 5px 5px 10px #fff;--blur:none;
+ --pri:#3d7cc9;--pri-sh:4px 6px 14px rgba(50,110,180,.38),inset -4px -5px 9px rgba(14,62,122,.36),inset 4px 4px 8px rgba(255,255,255,.36);
+ --go:#d64a74;--go-sh:4px 6px 14px rgba(190,60,100,.34),inset -4px -5px 9px rgba(130,14,56,.34),inset 4px 4px 8px rgba(255,255,255,.38);
+ --field:#e6f1fc;--field-sh:inset 4px 4px 9px rgba(96,142,192,.32),inset -3px -3px 7px #fff;
+ --chip:#fbfdff;--on:#274b78;--tip:#fff3d2;--warn:#fbdde4;--panel:#f1f8ff;
+ --r:28px;--rs:18px;--cover:#9cc6ee;--cover2:#b1d3f3;--frame:#77abdd;--grid:#bdd7ef;--art:#c5dff6;--lift:scale(.97)}
+
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;min-height:100%}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 'IBM Plex Sans KR','Apple SD Gothic Neo','Noto Sans KR',sans-serif;word-break:keep-all;overflow-wrap:break-word;-webkit-text-size-adjust:100%}
-h1,h2,h3,.jua{font-family:'Jua','Apple SD Gothic Neo','Noto Sans KR',sans-serif;font-weight:400;line-height:1.2;margin:0}
-p{margin:0}
+body{background:var(--bg);color:var(--ink);font:500 16px/1.55 'Pretendard Variable',Pretendard,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;word-break:keep-all;overflow-wrap:break-word;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-weight:800;line-height:1.25;letter-spacing:-.02em;margin:0}
+p{margin:0}b,strong{font-weight:700}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
 [hidden]{display:none!important}
-:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
-.btn{font-family:'Jua','Apple SD Gothic Neo',sans-serif;font-size:19px;line-height:1.2;min-height:52px;padding:10px 22px;border:0;border-radius:12px;background:var(--blue);color:#fff;box-shadow:0 4px 0 var(--deep)}
-.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--deep)}
-.btn.go{background:var(--coral);box-shadow:0 4px 0 #a52c18}
-.btn.sub{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.surf{background:var(--surf);border:var(--edge);box-shadow:var(--sh);border-radius:var(--r);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.btn{font-weight:700;font-size:18px;line-height:1.2;min-height:54px;padding:10px 22px;border:var(--edge);border-radius:var(--rs);background:var(--pri);color:#fff;box-shadow:var(--pri-sh);transition:transform .12s}
+.btn:active{transform:var(--lift)}
+.btn.go{background:var(--go);box-shadow:var(--go-sh)}
+.btn.sub{background:var(--surf);color:var(--ink);box-shadow:var(--sh)}
 .btn:disabled{opacity:.45;cursor:default}
 .btn.wide{width:100%}
 .txt{background:none;border:0;min-height:44px;padding:6px 10px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
-label.f{display:block;font-weight:600;margin-bottom:14px}
-input.in{display:block;width:100%;margin-top:6px;min-height:50px;padding:8px 14px;font-size:18px;font-weight:400;border:2px solid var(--line);border-radius:10px;background:#fff}
+label.f{display:block;font-weight:700;margin-bottom:14px}
+input.in{display:block;width:100%;margin-top:6px;min-height:52px;padding:8px 16px;font-size:18px;font-weight:500;border:var(--edge);border-radius:var(--rs);background:var(--field);box-shadow:var(--field-sh)}
+input.in::placeholder{color:var(--mute);opacity:.8}
 .mask{-webkit-text-security:disc}
-.err{color:#b52a14;font-weight:600;min-height:1.6em}
-.check{display:flex;gap:12px;align-items:flex-start;padding:12px 0;font-weight:600}
+.err{color:#a81f3f;font-weight:700;min-height:1.6em}
+.check{display:flex;gap:12px;align-items:flex-start;padding:12px 0;font-weight:700}
 .check input{width:26px;height:26px;margin:0;flex:none;accent-color:var(--blue)}
-.check small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
-dialog{border:0;border-radius:18px;padding:24px;width:min(430px,calc(100vw - 32px));color:var(--ink);background:#fff}
-dialog::backdrop{background:rgba(12,30,66,.6)}
-dialog h2{font-size:26px;margin-bottom:12px}
-.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 120px}
+.check small{display:block;font-weight:500;font-size:14px;color:var(--mute)}
+.seg{display:flex;gap:8px;margin-top:8px}
+.seg button{flex:1;min-height:48px;border:var(--edge);border-radius:var(--rs);background:var(--surf);padding:4px 6px;box-shadow:var(--sh)}
+.seg [aria-pressed=true]{background:var(--pri);color:#fff;box-shadow:var(--pri-sh);font-weight:700}
+dialog{border:var(--edge);border-radius:var(--r);padding:24px;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 24px);overflow:auto;color:var(--ink);background:var(--panel);box-shadow:var(--sh);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+dialog::backdrop{background:rgba(50,56,76,.28)}
+dialog h2{font-size:25px;margin-bottom:12px}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1 1 120px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

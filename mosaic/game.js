@@ -206,7 +206,7 @@ let stopSplit = null;
 function splitScreen() {
   const ps = S.room.players.map((p, i) => ({ id: 'sim' + i, name: p.name })), n = ps.length, sec = S.room.cfg.sec, foot = $('#score');
   app.innerHTML = `<div class="split"><div class="sbar"><button id="allnext" disabled>모두 다음</button><button id="pause" aria-pressed="false">시간 멈추기</button><button id="quit">끝내기</button></div>
-    <div class="cells">${ps.map((p, i) => `<section class="cell" data-c="${i}"><button class="chead" data-z="${i}"><b>${esc(p.name)} 스케치북</b><span></span><i>크게</i></button><div class="cv"><iframe title="${esc(p.name)}의 태블릿" src="${esc(SIM_PAGE)}#sim-${i}"></iframe></div></section>`).join('')}</div></div>`;
+    <div class="cells">${ps.map((p, i) => `<section class="cell surf" data-c="${i}"><button class="chead" data-z="${i}"><b>${esc(p.name)} 스케치북</b><span></span><i>크게</i></button><div class="cv"><iframe title="${esc(p.name)}의 태블릿" src="${esc(SIM_PAGE)}#sim-${i}"></iframe></div></section>`).join('')}</div></div>`;
   const cells = [...app.querySelectorAll('.cell')], fr = cells.map(c => $('iframe', c)), ready = new Set(), stage = Array(n).fill('');
   let zoom = -1, pause = false;
   const post = (i, m) => fr[i].contentWindow?.postMessage(m, '*');
@@ -215,7 +215,8 @@ function splitScreen() {
     for (let c = 1; c <= k; c++) {
       const r = Math.ceil(k / c), cw = (w - gap * (c + 1)) / c, ch = (h - gap * (r + 1)) / r - hd;
       const sc = Math.min(1, Math.max(Math.min(cw / 380, ch / 600), Math.min(cw / 640, ch / 340)));   // 세로 화면과 가로 화면 중 크게 보이는 쪽
-      if (!best || sc > best.sc) best = { c, cw, ch, sc };
+      const pt = sc * (c === Math.ceil(Math.sqrt(k)) ? 1.2 : 1);       // 크기가 비슷하면 네모난 배치(4명이면 2x2)를 고름
+      if (!best || pt > best.pt) best = { c, cw, ch, sc, pt };
     }
     cells.forEach((el, i) => {
       const j = zoom >= 0 ? 0 : i, { c, cw, ch, sc } = best, off = zoom >= 0 && i !== zoom;
@@ -228,7 +229,7 @@ function splitScreen() {
   const step = () => { const d = stage.includes('draw'), p = stage.includes('pass'), b = $('#allnext'); b.disabled = !d && !p; b.textContent = d ? '모두 다 그렸어요' : p ? '모두 넘겨받기' : '모두 다음'; return d ? 'draw' : p ? 'pass' : ''; };
   const onmsg = e => {
     const i = fr.findIndex(f => f.contentWindow === e.source), m = e.data; if (i < 0 || !m?.sim) return;
-    if (m.sim === 'ready') { ready.add(i); if (ready.size === n) for (let j = n - 1; j >= 0; j--) post(j, { sim: 'init', me: ps[j], host: j === 0, players: ps, sec }); }
+    if (m.sim === 'ready') { ready.add(i); if (ready.size === n) for (let j = n - 1; j >= 0; j--) post(j, { sim: 'init', design: document.documentElement.dataset.design, me: ps[j], host: j === 0, players: ps, sec }); }
     else if (m.sim === 'net') fr.forEach((_, j) => j !== i && post(j, { sim: 'net', m: m.m }));
     else if (m.sim === 'stage') { stage[i] = m.stage; $('span', cells[i]).textContent = m.who ? `지금 ${m.who}` : ''; cells[i].dataset.s = m.stage; step(); }
     else if (m.sim === 'score') { foot.hidden = false; foot.innerHTML = `<b>연습 누계 <span class="score">${+m.total}점</span></b><span class="each">${m.each.map(([a, b]) => `<span>${esc(a)} ${+b}</span>`).join('')}</span>`; }
@@ -249,7 +250,7 @@ function simBoot() {
   addEventListener('message', e => {
     if (e.source !== parent) return; const m = e.data;
     if (m?.sim === 'init') {
-      me = m.me; net = { send: x => toParent({ sim: 'net', m: x }), close() { } };
+      BG.applyDesign(m.design); me = m.me; net = { send: x => toParent({ sim: 'net', m: x }), close() { } };
       S = { code: 'SIM', host: m.host, bags: {}, book: null, room: m.host ? { code: 'SIM', v: 1, phase: 'lobby', round: 0, score: 0, pts: {}, players: m.players, out: [], order: [], deal: {}, results: {}, cfg: { sec: m.sec } } : null };
       links = 1; if (m.host) startRound(); else render();
     } else if (!S) return;
@@ -298,7 +299,7 @@ function menu(msg = '') {
     <label class="f" style="margin:0">이름<input class="in" id="name" maxlength="8" autocomplete="off" value="${esc(me.name)}"></label>
     ${pre ? '' : '<button type="button" class="btn go wide" id="mk">방 만들기</button>'}
     ${pre ? '' : '<button type="button" class="btn sub wide" id="solo">혼자 연습하기</button>'}
-    <label class="f" style="margin:0">방 코드<input class="in jua" id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="6자리" style="letter-spacing:.15em;font-size:26px" value="${esc(pre)}"></label>
+    <label class="f" style="margin:0">방 코드<input class="in" id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="6자리" style="letter-spacing:.15em;font-size:24px;font-weight:700" value="${esc(pre)}"></label>
     <button class="btn wide">코드로 들어가기</button>
     ${pre ? '' : '<p class="mute">방장 화면의 QR을 기기 카메라로 비추면 코드가 자동으로 들어가요.</p>'}</form>`;
   const err = t => $('.err').textContent = t, named = () => setName($('#name').value) || (err('이름을 먼저 써 주세요.'), $('#name').focus(), '');
@@ -313,7 +314,7 @@ function lobby() {
   if (host) { const q = qrcode(0, 'M'); q.addData(location.href.split('#')[0] + '#' + r.code); q.make(); qr = q.createSvgTag({ scalable: true, margin: 0 }); }
   app.innerHTML = `<div class="box">
     <div class="invite">${SIM ? '' : host ? `<div class="qr">${qr}</div>` : ''}<div ${SIM ? 'hidden' : ''}><p>방 코드</p><p class="codeview">${esc(r.code)}</p><p class="mute">${host ? 'QR을 카메라로 비추거나 코드를 입력하면 들어와요.' : '방장이 순서를 정하고 시작할 때까지 기다려요.'}</p></div></div>
-    <div><h3 style="font-size:23px;margin-bottom:8px">순서 (${n}명)</h3><ol class="list">${r.players.map((p, i) => `<li><span class="n">${i + 1}</span><b>${esc(p.name)}${p.id === me.id ? ' (나)' : ''}</b>${host ? `<button class="ic" data-m="${i},-1" aria-label="${esc(p.name)} 위로" ${i ? '' : 'disabled'}>▲</button><button class="ic" data-m="${i},1" aria-label="${esc(p.name)} 아래로" ${i < n - 1 ? '' : 'disabled'}>▼</button>${p.id !== me.id ? `<button class="ic" data-k="${i}" aria-label="${esc(p.name)} 내보내기">✕</button>` : ''}` : ''}</li>`).join('')}</ol>
+    <div><h3 style="font-size:23px;margin-bottom:8px">순서 (${n}명)</h3><ol class="list">${r.players.map((p, i) => `<li class="surf"><span class="n">${i + 1}</span><b>${esc(p.name)}${p.id === me.id ? ' (나)' : ''}</b>${host ? `<button class="ic" data-m="${i},-1" aria-label="${esc(p.name)} 위로" ${i ? '' : 'disabled'}>▲</button><button class="ic" data-m="${i},1" aria-label="${esc(p.name)} 아래로" ${i < n - 1 ? '' : 'disabled'}>▼</button>${p.id !== me.id ? `<button class="ic" data-k="${i}" aria-label="${esc(p.name)} 내보내기">✕</button>` : ''}` : ''}</li>`).join('')}</ol>
     <p class="mute" style="margin-top:8px">스케치북은 1번 → 2번 → … 순서로 넘기고, 마지막 사람은 1번에게 넘겨요.</p></div>
     ${host ? `<div><b>한 차례 시간</b><div class="seg">${[20, 30, 45, 60].map(s => `<button data-s="${s}" aria-pressed="${r.cfg.sec === s}">${s}초</button>`).join('')}</div></div>
     <p>${n < 2 ? '두 명 이상 모이면 시작할 수 있어요.' : share(n)}</p>
@@ -331,15 +332,16 @@ function lobby() {
 }
 
 /* ---------- 그림 ---------- */
+const tone = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();   // 디자인 색
 function paint(cv, book, view, only) {          // only가 있으면 그 칸만 열고 나머지는 덮음
-  const x = cv.getContext('2d'), k = cv.width / view[2], { type } = book.deal;
-  x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#143a80'; x.fillRect(0, 0, cv.width, cv.height);
+  const x = cv.getContext('2d'), k = cv.width / view[2], { type } = book.deal, cover = tone('cover'), cover2 = tone('cover2');
+  x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = tone('frame'); x.fillRect(0, 0, cv.width, cv.height);
   x.setTransform(k, 0, 0, k, -view[0] * k, -view[1] * k); x.lineCap = x.lineJoin = 'round';
   for (let i = 0; i < 6; i++) {
     const [a, b, w, h] = pieceRect(type, i);
     if (only != null && i !== only) {
-      x.fillStyle = '#1f56b3'; x.fillRect(a, b, w, h);
-      x.save(); x.beginPath(); x.rect(a, b, w, h); x.clip(); x.strokeStyle = '#3f74c9'; x.lineWidth = 12; x.beginPath();
+      x.fillStyle = cover; x.fillRect(a, b, w, h);
+      x.save(); x.beginPath(); x.rect(a, b, w, h); x.clip(); x.strokeStyle = cover2; x.lineWidth = 12; x.beginPath();
       for (let g = 0; g <= W; g += 166.7) { x.moveTo(g, 0); x.lineTo(g, H); x.moveTo(0, g); x.lineTo(W, g); }
       x.stroke(); x.restore(); continue;
     }
@@ -348,7 +350,7 @@ function paint(cv, book, view, only) {          // only가 있으면 그 칸만 
     for (const s of book.ink[i] === '@' ? SAMPLES[book.deal.w] || [] : book.ink[i] || []) stroke(x, s, 0);
     x.restore();
   }
-  x.strokeStyle = '#9db7de'; x.lineWidth = Math.max(10, 1.5 / k);
+  x.strokeStyle = tone('grid'); x.lineWidth = Math.max(10, 1.5 / k);
   for (let i = 0; i < 6; i++) if (only == null || i === only) x.strokeRect(...pieceRect(type, i));
 }
 function stroke(x, s, from) {
@@ -358,7 +360,7 @@ function stroke(x, s, from) {
   for (let i = Math.max(0, from) + 2; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]);
   x.stroke();
 }
-const mini = (type, i) => { const [a, b, w, h] = pieceRect(type, i); return `<svg class="mini" viewBox="-60 -60 4120 3120" role="img" aria-label="전체에서 내 칸 위치"><path fill="#1f56b3" d="M-60-60h4120v3120H-60z"/><rect x="${a}" y="${b}" width="${w}" height="${h}" fill="#fff"/></svg>`; };
+const mini = (type, i) => { const [a, b, w, h] = pieceRect(type, i); return `<svg class="mini" viewBox="-60 -60 4120 3120" role="img" aria-label="전체에서 내 칸 위치"><path style="fill:var(--cover)" d="M-60-60h4120v3120H-60z"/><rect x="${a}" y="${b}" width="${w}" height="${h}" fill="#fff"/></svg>`; };
 let audio;
 function beep(f, d = .15) {
   if (SIM) return;
@@ -416,7 +418,7 @@ const tabs = b => { const i = stepOf(b).i ?? route(b.order.length).slice(0, b.tu
 
 function countScreen() {
   const b = S.book, first = holder(b);
-  app.innerHTML = `<div class="pass"><div class="box"><h2>${esc(first.name)} 님,<br>첫 칸을 그려요</h2><div class="cnt"></div><p>비밀코드는 소리 내어 읽지 마세요.</p>${tip('비밀코드를 보고 열린 칸에 들어갈 부분만 그려요. 실제로는 모두가 동시에 자기 스케치북을 그려요.')}</div></div>`;
+  app.innerHTML = `<div class="pass"><div class="box surf"><h2>${esc(first.name)} 님,<br>첫 칸을 그려요</h2><div class="cnt"></div><p>비밀코드는 소리 내어 읽지 마세요.</p>${tip('비밀코드를 보고 열린 칸에 들어갈 부분만 그려요. 실제로는 모두가 동시에 자기 스케치북을 그려요.')}</div></div>`;
   lastT = Date.now(); const run = () => { holdTime(b); const s = Math.ceil((b.endAt - Date.now()) / 1000); if (s <= 0) { clearInterval(tick); beginTurn(); } else if ($('.cnt')) $('.cnt').textContent = s; };
   clearInterval(tick); tick = setInterval(run, 100); run();
 }
@@ -442,7 +444,7 @@ function passScreen() {
     if (skip) { btn = '받았어요'; text = '받은 사람이 버튼을 눌러 주세요.'; }
     help = `지금부터 ${nm(next)} 님 역할이에요. ` + (fin ? '실제로 맞히는 사람은 비밀코드를 모르는 상태예요.' : skip ? '' : '앞에서 그린 칸은 가려져서 보이지 않아요.');
   }
-  app.innerHTML = `<div class="pass${warn ? ' warn' : ''}"><div class="box">${tabs(b)}<h2>${head}</h2><p style="font-size:18px">${text}</p>
+  app.innerHTML = `<div class="pass${warn ? ' warn' : ''}"><div class="box surf">${tabs(b)}<h2>${head}</h2><p style="font-size:18px">${text}</p>
     <button class="btn go" id="nx" disabled style="font-size:26px;min-height:72px;padding:12px 34px">${btn}</button>${nth > 1 ? `<p>${fr ? '내가' : nm(next) + ' 님이'} 그리는 ${nth}번째 칸이에요.</p>` : ''}${tip(help)}<button class="txt" id="out">${S.practice ? '연습 끝내기' : '방 나가기'}</button></div></div>`;
   setTimeout(() => { if ($('#nx')) $('#nx').disabled = false; }, SIM ? 250 : 1200);   // 그리던 손이 실수로 누르는 것 방지
   $('#nx').onclick = () => {
@@ -455,9 +457,9 @@ function passScreen() {
 const picture = () => { const cv = $('.pic canvas'); cv.width = 1200; cv.height = 900; paint(cv, S.book, [0, 0, W, H], null); };
 function viewScreen() {
   const b = S.book, who = holder(b);
-  app.innerHTML = `<form class="box" style="width:min(760px,100%);gap:14px"><div class="pic"><canvas role="img" aria-label="함께 그린 그림"></canvas></div>
-    <label class="f" style="margin:0">${esc(who.name)} 님, 무엇을 그린 걸까요?<input class="in" id="ans" autocomplete="off" maxlength="20" placeholder="비밀코드"></label>
-    <p class="err" role="alert" style="min-height:0"></p><button class="btn go wide">정답 확인</button><button type="button" class="txt" id="giveup">모르겠어요</button><p class="mute">기회는 한 번이에요. 맞히면 1점이에요.</p></form>`;
+  app.innerHTML = `<form class="box vote" style="gap:14px"><div class="pic"><canvas role="img" aria-label="함께 그린 그림"></canvas></div>
+    <div class="vq"><label class="f" style="margin:0">${esc(who.name)} 님, 무엇을 그린 걸까요?<input class="in" id="ans" autocomplete="off" maxlength="20" placeholder="비밀코드"></label>
+    <p class="err" role="alert" style="min-height:0"></p><button class="btn go wide">정답 확인</button><button type="button" class="txt" id="giveup">모르겠어요</button><p class="mute">기회는 한 번이에요. 맞히면 1점이에요.</p></div></form>`;
   picture();
   const norm = s => s.normalize('NFC').replace(/\s/g, '').toLowerCase();
   $('form').onsubmit = e => {
@@ -479,7 +481,7 @@ function finish(b) {
 function askScreen() {                          // 오답: 투표를 요청할지 정답자가 고름
   const b = S.book;
   app.innerHTML = `<div class="box vote"><div class="vq"><h2 style="color:var(--coral)">오답이에요</h2>
-    <div class="versus"><div>${esc(holder(b).name)} 님의 답<strong>${esc(b.guess)}</strong></div><div>비밀코드<strong>${esc(b.deal.w)}</strong></div></div>
+    <div class="versus"><div class="surf">${esc(holder(b).name)} 님의 답<strong>${esc(b.guess)}</strong></div><div class="surf">비밀코드<strong>${esc(b.deal.w)}</strong></div></div>
     <p style="font-size:20px"><b>정답 인정 여부를 투표에 부치겠습니까?</b></p>
     <div class="row"><button class="btn" id="yes">예</button><button class="btn sub" id="no">아니요</button></div>
     <p class="mute">‘예’를 누르면 다른 사람들 화면에 이 그림과 답이 나오고, 다수결로 정해요.</p></div>
@@ -517,7 +519,7 @@ function voteScreen() {
   app.innerHTML = `<div class="box vote"><div class="vq">
     <h2 ${v.done ? `style="color:${pass ? 'var(--blue)' : 'var(--coral)'}"` : ''}>${v.done ? (pass ? '인정! +1점' : '인정하지 않아요') : '정답으로 인정할까요?'}</h2>
     <p>${esc(v.owner)} 님의 스케치북을 보고 ${esc(v.who)} 님이 쓴 답이에요.</p>
-    <div class="versus"><div>${esc(v.who)} 님의 답<strong>${esc(v.guess)}</strong></div><div>비밀코드<strong>${esc(v.w)}</strong></div></div>
+    <div class="versus"><div class="surf">${esc(v.who)} 님의 답<strong>${esc(v.guess)}</strong></div><div class="surf">비밀코드<strong>${esc(v.w)}</strong></div></div>
     ${can ? `<p><b>${esc(all ? asker.name : S.practice ? me.name || '나' : guesser(r.order, me.id).name)}</b> 님이 투표해 주세요.</p><div class="row"><button class="btn" id="y">인정</button><button class="btn go" id="n">인정 안 함</button></div>`
       : v.done ? `<p style="font-size:20px">인정 <b>${y}표</b>, 인정 안 함 <b>${n}표</b></p>` : `<p style="font-size:18px">${isMe ? '투표했어요. 다른 사람을 기다려요.' : '다른 사람들이 투표하고 있어요.'} (${y + n}/${V.length}명)</p>`}
     ${S.host && v.done ? `<button class="btn go wide" id="vn">${waiting().length ? '다음 투표' : '계속하기'}</button>` : ''}
