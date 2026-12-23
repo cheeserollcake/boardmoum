@@ -18,6 +18,7 @@
    시간은 G.until(끝나는 때)과 G.total(전체 초)로 정함 */
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const normText = x => String(x ?? '').normalize('NFC').replace(/\s/g, '').toLowerCase();
+const PRACTICE = parent !== window && /^#sim-\d+$/.test(location.hash), ME = PRACTICE ? '' : ' (나)';   // 연습의 나눈 화면에서는 '나'를 쓰지 않고 이름만 보여 줌
 const cut = (x, n = 20) => String(x ?? '').trim().replace(/\s+/g, ' ').slice(0, n);
 /* 답 인정 투표. 투표할 사람이 모두 골라야 끝나고, 절반을 넘어야 인정(동점은 인정 안 함). votes: { 사람: true 인정 / false 오답 / null 건너뜀 } */
 const VOTE = {
@@ -44,7 +45,7 @@ function playGame(game) {
   const START = Math.min(game.max, Math.max(game.min, 4));
   let composing = false, me = SIM ? { id: '', name: '' } : BG.load('bg.mosaic.me', null) || { id: BG.rid(6), name: '' };
   let S = null, net = null, beat = null, links = 0, joinT = null, sentAt = 0, last = '', busy = false, dirty = false, until = 0, expired = false, paused = false, toastT = null;
-  const FRIENDS = ['지우', '하준', '서연', '도윤', '수아', '민재', '예린', '시우', '채원', '건우', '나은'];
+  const FRIENDS = ['지우', '하준', '서연', '도윤', '수아', '민재', '예린', '시우', '채원', '건우', '나은', '도현', '민서'];
   const saveMe = () => { if (!SIM) BG.save('bg.mosaic.me', me); }; saveMe();
   const persist = () => { if (SIM) return; if (S) { S.at = Date.now(); BG.keep(KEY, S); } else BG.keep(KEY, null); };
   const toParent = m => SIM && parent.postMessage(m, '*');
@@ -148,7 +149,7 @@ function playGame(game) {
     }
     $('#f').onsubmit = e => { e.preventDefault(); if (!named()) return; const c = cleanCode($('#code').value); c.length === 6 ? join(c) : err('방 코드 6자리를 써 주세요.'); };
   }
-  const crew = n => { const old = S.players, nm = me.name || '나'; S.players = Array.from({ length: n }, (_, i) => old[i] && i < old.length && old[i].id.startsWith('p') ? old[i] : { id: 'p' + i, name: i ? FRIENDS.filter(f => f !== nm)[i - 1] : nm }); };
+  const crew = n => { const old = S.players, nm = (me.name && me.name !== '나' ? me.name : '민준'); S.players = Array.from({ length: n }, (_, i) => old[i] && i < old.length && old[i].id.startsWith('p') ? old[i] : { id: 'p' + i, name: i ? FRIENDS.filter(f => f !== nm)[i - 1] : nm }); };
   function setupScreen() {                        // 태블릿 한 대로 하기, 혼자 연습하기의 시작 전 화면
     const n = S.players.length, top = app.scrollTop, cnt = []; for (let i = game.min; i <= Math.min(game.max, 10); i++) cnt.push(i);
     app.innerHTML = `<div class="box"><div><h2>${S.local ? '태블릿 한 대로 하기' : '혼자 연습하기'}</h2><p class="mute">${S.local ? '차례가 된 사람에게 태블릿을 넘기며 해요. 시간제한은 없어요.' : `태블릿 ${n}대를 한 화면에 나눠 놓고 모두 직접 조작해요. 실제 게임과 똑같이 움직여요.`}</p></div>

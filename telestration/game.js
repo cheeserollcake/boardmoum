@@ -57,9 +57,11 @@ playGame({
       const top = `<div class="top"><div>${V.draw ? `<p class="mute">이것을 그려요</p><p class="big">${esc(V.word)}</p>` : '<h2>무엇을 그린 걸까요?</h2>'}</div><span class="clock" data-clock></span></div>`;
       return V.draw ? `${top}${book(V, 'pad')}<div class="tools"><button data-t="9" aria-pressed="true">가는 펜</button><button data-t="22" aria-pressed="false">굵은 펜</button><button data-t="0" aria-pressed="false">지우개</button><button id="undo">되돌리기</button><button class="end" id="done">다 그렸어요</button></div>` : `${top}${book(V, 'pic')}<form id="tf"><label class="f">답<input class="in" id="t" maxlength="20" autocomplete="off"></label><button class="btn go wide">답 내기</button></form>`;
     }
-    const R = V.res, row = (f, c = '') => `<tr class="${c}">${R.map((b, i) => `<td>${f(b, i)}</td>`).join('')}</tr>`;
-    return `<h2>${R.filter(b => b.ok).length ? `${R.length}권 중 ${R.filter(b => b.ok).length}권이 끝까지 전해졌어요` : '모든 단어가 바뀌었어요!'}</h2><p>세로 한 줄이 스케치북 한 권이에요. 위에서 아래로 그림과 답이 이어져요.</p>
-      <div class="tl-res" tabindex="0" role="region" aria-label="모두의 그림과 답"><table style="min-width:${R.length * 108}px"><thead><tr>${R.map((b, i) => `<th scope="col">${i + 1}번 ${esc(b.who)}</th>`).join('')}</tr></thead><tbody>${row(b => `<small>처음 단어</small><b>${esc(b.w)}</b>`, 'w')}${R[0].L.map((_, j) => row((b, i) => { const [by, t, ink] = b.L[j], end = j === b.L.length - 1; return ink ? `<canvas width="400" height="300" data-c="${i},${j}" role="img" aria-label="${esc(by)} 님의 그림"></canvas><small>${esc(by)} 그림</small>` : `<b class="${end ? (b.ok ? 'good' : 'bad') : ''}">${esc(t)}</b><small>${esc(by)} 답${end && b.ok ? ' · 성공!' : ''}</small>`; }, R[0].L[j][2] ? '' : 'a')).join('')}</tbody></table></div>`;
+    const R = V.res, ok = R.filter(b => b.ok).length, n = R[0].L.length;
+    /* 스케치북 한 권이 한 줄. 왼쪽에서 오른쪽으로 그림과 답이 바뀌어 감 */
+    const cell = (b, i, [by, t, ink], j) => { const end = j === n - 1; return `<li><small>${j + 1}. ${esc(by)}</small>${ink ? `<canvas width="400" height="300" data-c="${i},${j}" role="img" aria-label="${esc(by)} 님의 그림"></canvas>` : `<b class="${end ? (b.ok ? 'good' : 'bad') : ''}">${esc(t)}</b>`}</li>`; };
+    return `<h2>${ok ? `${R.length}권 중 ${ok}권이 끝까지 전해졌어요` : '모든 단어가 바뀌었어요!'}</h2><p>한 줄이 스케치북 한 권이에요. 왼쪽에서 오른쪽으로 이렇게 바뀌었어요.</p>
+      <div class="tl-res" tabindex="0" role="region" aria-label="모두의 그림과 답">${R.map((b, i) => `<section style="min-width:${n * 80}px"><h3><span>${esc(b.who)}의 스케치북</span><span>처음 단어: <b>${esc(b.w)}</b>${b.ok ? ' · 성공!' : ''}</span></h3><ol style="--c:${n}">${b.L.map((x, j) => cell(b, i, x, j)).join('')}</ol></section>`).join('')}</div>`;
   },
   wire(el, V, { send, pad, show }) {
     const $ = q => el.querySelector(q);
@@ -69,7 +71,7 @@ playGame({
       $('#undo').onclick = P.undo; $('#done').onclick = () => send({ do: 'ink', s: V.s, ink: slimInk(P.ink) });
     }
     if ($('#pic')) show($('#pic'), V.ink || []);
-    el.querySelectorAll('[data-c]').forEach(c => { const [i, j] = c.dataset.c.split(','); paintInk(c, grow(V.res[i].L[j][2])); });
+    el.querySelectorAll('[data-c]').forEach(c => { const [i, j] = c.dataset.c.split(','); const w = c.clientWidth || 200, d = Math.min(3, devicePixelRatio || 1), f = Math.max(1, 190 / w); c.width = Math.round(w * d); c.height = Math.round(w * d * .75); paintInk(c, grow(V.res[i].L[j][2]).map(k => ({ ...k, w: k.w * f }))); });   // 작은 칸에서도 선이 끊겨 보이지 않게 조금 굵게
     if ($('#tf')) $('#tf').onsubmit = e => { e.preventDefault(); if (normText($('#t').value)) send({ do: 'text', s: V.s, t: $('#t').value }); };
   },
 });

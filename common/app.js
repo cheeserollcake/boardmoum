@@ -1,7 +1,7 @@
 /* 모든 페이지가 함께 쓰는 것: 설정 저장, 비밀번호 확인, 대화상자, 홈으로 나가기 */
 const BG = (() => {
   const KEY = 'bg.settings';
-  const VERSION = '1223-2700';                           // 화면에 보이는 버전. 새로 올렸는데 그대로면 예전 파일이 열린 것
+  const VERSION = '1223-3000';                           // 화면에 보이는 버전. 새로 올렸는데 그대로면 예전 파일이 열린 것
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
   /* 하던 게임은 이 탭에만 둠: 새로 고침하면 이어지고, 홈으로 나가거나 탭을 닫으면 사라짐 */

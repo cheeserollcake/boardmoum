@@ -69,9 +69,10 @@ playGame({
   html(V, { esc, mem }) {
     const card = (w, x = '', in_ = '') => `<div class="sc-card ${x}">${PAPER}${w.map((t, i) => `<span class="w${i}" style="--n:${t.length}">${esc(t)}</span>`).join('')}${in_}</div>`;
     const board = (side, cell) => `<div class="sc-board">${LEAF}<div class="c">${[0, 1, 3, 2].map(cell).join('')}</div>${[0, 1, 2, 3].map(i => `<div class="sc-side s${i}">${side(i)}</div>`).join('')}</div>`;
-    const box = i => { const a = `class="kin" id="k${i}" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${SIDE[i]} 힌트" placeholder="${SIDE[i]} 힌트"`; return i % 2 ? `<textarea rows="1" ${a.replace(' 힌트"', '힌트"').replace(/placeholder="(.+?) 힌트"/, 'placeholder="$1힌트"')}></textarea>` : `<input ${a}>`; };   // 왼쪽과 오른쪽은 세로쓰기
+    const stack = t => [...t].map(c => `<i>${esc(c)}</i>`).join('');
+    const box = i => { const a = `id="k${i}" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${SIDE[i]} 힌트"`; return i % 2 ? `<div class="sc-vb ph" data-ph="${SIDE[i]}힌트"><div class="sc-v" aria-hidden="true">${stack(SIDE[i] + '힌트')}</div><input ${a}></div>` : `<input class="kin" ${a} placeholder="${SIDE[i]} 힌트">`; };   // 왼쪽과 오른쪽은 한 글자씩 세로로
     if (V.stage === 'write') return V.sent ? '<h2>힌트를 다 썼어요</h2><p>모두 쓰면 한 사람씩 판을 공개해요.</p>' : `<h2>네 잎에 힌트를 써요</h2><p class="mute">잎에 맞닿은 낱말 두 개를 함께 떠올릴 수 있는 한 단어를 써요. 카드를 누르고 다른 카드를 누르면 자리가 바뀌고, 같은 카드를 한 번 더 누르면 돌아가요.</p><form id="wf">${board(box, i => `<button type="button" class="sc-slot" data-w="${i}" aria-pressed="${mem.w === i}" aria-label="${PLACE[i]} 카드: ${esc(V.cards[i].join(', '))}">${card(V.cards[i], mem.w === i ? 'sel' : '')}</button>`)}<button class="btn go wide" style="margin-top:14px">다 썼어요</button></form>`;
-    const clue = i => `<strong class="sc-clue" style="--n:${V.clue[i].length}">${esc(V.clue[i])}</strong>`;
+    const clue = i => i % 2 ? `<strong class="sc-v" style="--n:${V.clue[i].length}" aria-label="${esc(V.clue[i])}">${stack(V.clue[i])}</strong>` : `<strong class="sc-clue" style="--n:${V.clue[i].length}">${esc(V.clue[i])}</strong>`;
     if (V.stage === 'solve') {
       const s = V.isO ? null : mem.c;
       return `<div class="top"><div><p class="mute">${V.tr === 2 ? '두 번째 도전! 맞힌 카드는 그대로 두었어요.' : '첫 번째 도전'}</p><h2>${esc(V.owner)} 님의 클로버</h2></div></div>${V.isO ? '<p>내 판이에요. 아무 말도 하지 말고 지켜봐요. 내 정답 위에 친구들이 놓은 카드가 겹쳐 보여요.</p>' : '<p class="mute">카드를 누르고 놓을 자리를 눌러요. 고른 카드를 한 번 더 누르면 돌아가요.<br>의견이 갈린다면 구경꾼(클로버 주인)의 왼쪽 플레이어가 최종 결정을 내립니다.</p>'}
@@ -86,7 +87,14 @@ playGame({
     const on = (q, f) => el.querySelectorAll(q).forEach(b => b.onclick = () => f(b)); if (V.stage !== 'solve') mem.c = null; if (V.stage !== 'write') mem.w = null;
     on('[data-w]', b => { const i = +b.dataset.w, w = mem.w; if (w == null) { mem.w = i; redraw(); } else if (w === i) send({ do: 'turn', i }); else { mem.w = null; send({ do: 'swap', i: w, j: i }); } });
     const f = el.querySelector('#wf');
-    el.querySelectorAll('.kin').forEach((b, i, L) => { const fit = () => b.style.setProperty('--n', Math.max(1, b.value.length)); b.addEventListener('input', fit); fit(); b.addEventListener('keydown', e => { if (e.key === 'Enter' && b.tagName === 'TEXTAREA' && !e.isComposing) { e.preventDefault(); (L[i + 1] || f.querySelector('.btn')).focus(); } }); });
+    el.querySelectorAll('#wf input').forEach((b, i, L) => {
+      const v = b.parentElement.matches('.sc-vb') ? b.parentElement : null, fit = () => {
+        const n = Math.max(1, [...b.value].length); if (!v) return b.style.setProperty('--n', n);
+        const t = v.firstElementChild; v.classList.toggle('ph', !b.value); t.style.setProperty('--n', n); t.replaceChildren(...[...(b.value || v.dataset.ph)].map(c => { const x = document.createElement('i'); x.textContent = c; return x; }));
+      };
+      for (const e of ['input', 'compositionupdate', 'compositionend', 'change']) b.addEventListener(e, () => { fit(); setTimeout(fit); }); fit();   // 한글을 조합하는 동안에도 바로 보임
+      b.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && L[i + 1]) { e.preventDefault(); L[i + 1].focus(); } });
+    });
     if (f) f.onsubmit = e => { e.preventDefault(); mem.w = null; send({ do: 'write', t: [0, 1, 2, 3].map(i => el.querySelector('#k' + i).value) }); };
     const pick = c => { if (mem.c === c) send({ do: 'rot', c }); else { mem.c = c; redraw(); } };
     on('[data-c]', b => pick(+b.dataset.c)); on('[data-s]', b => { const s = +b.dataset.s, c = V.slot[s]; if (mem.c == null || mem.c === c) { if (c !== null) pick(c); } else send({ do: 'put', c: mem.c, s }); });

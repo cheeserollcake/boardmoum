@@ -196,7 +196,7 @@ const newBook = (r, owner) => ({ owner, round: r.round, turn: 0, stage: 'count',
 /* ---------- 연습 모드 (혼자, 인터넷 연결 없이) ----------
    friends: 나는 한 자리에 앉고 나머지는 가상 친구. 스케치북이 실제처럼 돌아옴
    all:     스케치북 한 권을 들고 모든 사람 역할을 차례로 해 봄 */
-const FRIENDS = ['지우', '하준', '서연', '도윤', '수아', '민재'];
+const FRIENDS = ['지우', '하준', '서연', '도윤', '수아', '민재', '예린'];
 const heldBy = (r, turn) => r.order.find(p => at(r.order, p.id, route(r.order.length)[turn]).id === me.id).id;
 function friendBooks(r) {
   S.books = {};
@@ -215,7 +215,7 @@ function practice() {
   S = { code: '', host: true, practice: o.mode || 'split', bags: {}, book: null, room: { code: '', v: 1, phase: 'lobby', round: 0, score: 0, pts: {}, players: [], out: [], order: [], deal: {}, results: {}, cfg: { sec: o.sec || 30, level: o.level || 1 } } };
   crew(o.n || 4); persist(); status(0); render();
 }
-const crew = n => { const nm = me.name || '나'; S.room.players = [{ id: me.id, name: nm }, ...FRIENDS.filter(f => f !== nm).slice(0, n - 1).map((name, i) => ({ id: 'bot' + i, name }))]; };
+const crew = n => { const nm = (me.name && me.name !== '나' ? me.name : '민준'); S.room.players = [{ id: me.id, name: nm }, ...FRIENDS.filter(f => f !== nm).slice(0, n - 1).map((name, i) => ({ id: 'bot' + i, name }))]; };
 const NEAR = { 가방: '책가방', 꿀벌: '벌', 개구리: '청개구리', 곰: '곰돌이', 사슴: '루돌프', 학교: '초등학교', 트리: '크리스마스트리' };
 const botVote = v => v.guess.includes(v.w) || v.w.includes(v.guess) ? Math.random() < .9 : NEAR[v.w] === v.guess && Math.random() < .5;
 function practiceSetup() {

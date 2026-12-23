@@ -37,7 +37,7 @@ function kit(g) {
     const { esc, mem } = api, key = V.mk ?? [api.me, V.rd, V.stage, V.sim ? '' : V.n].join('|'); if (mem.key !== key) { for (const k in mem) delete mem[k]; mem.key = key; }
     const at = o => o.a ? ` data-a="${K.J(o.a)}"` : o.s ? ` data-s="${K.J(o.s)}"` : o.t ? ` data-t="${K.J(o.t)}"` : '';
     const u = {
-      esc, m: mem, local: api.local, api, me: V.me, nm: i => esc(V.P[i] ?? ''), who: i => i === V.me ? '나' : esc(V.P[i] ?? ''),
+      esc, m: mem, local: api.local, api, me: V.me, nm: i => esc(V.P[i] ?? ''), who: i => i === V.me && !PRACTICE ? '나' : esc(V.P[i] ?? ''),
       btn: (t, a, o = {}) => `<button class="btn ${o.k ?? 'go'}"${at({ a })} ${o.dis ? 'disabled' : ''}>${t}</button>`,
       sel: (t, s, on, o = {}) => `<button class="pill" aria-pressed="${!!on}"${at(o.a ? { a: o.a } : { s })} ${o.dis ? 'disabled' : ''}>${t}</button>`,
       c: (t, o = {}) => { const b = o.a || o.s || o.t, T = b ? 'button' : 'span'; return `<${T} class="kc ${o.on ? 'on ' : ''}${o.k || ''}" style="--c:${K.col[o.c] || o.c || 'var(--ink)'}"${at(o)} ${b && o.dis ? 'disabled' : ''}${b ? ` aria-pressed="${!!o.on}"` : ''}><b>${t}</b>${o.u ? `<small>${o.u}</small>` : ''}</${T}>`; },
@@ -45,7 +45,7 @@ function kit(g) {
       row: (a, k = '') => `<div class="kr ${k}">${a.join('')}</div>`,
       box: (h, x) => `<div class="card surf">${h ? `<h3>${h}</h3>` : ''}${x}</div>`,
       die: (n, o = {}) => { const P = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]][n], T = o.a || o.s ? 'button' : 'span'; return `<${T} class="die ${o.on ? 'on' : ''}" style="${o.c ? `--c:${K.col[o.c]}` : ''}"${at(o)} aria-label="주사위 ${n ?? 'X'}">${P && !o.x ? K.times(9, i => `<i${P.includes(i) ? ' class="p"' : ''}></i>`).join('') : '<b>✕</b>'}</${T}>`; },
-      ppl: (f, now) => `<ul class="pl">${V.P.map((p, i) => `<li class="${(now ?? [V.t]).includes(i) ? 'now' : ''}"><b>${esc(p)}${i === V.me && !api.local ? ' (나)' : ''}</b>${f(i) || ''}</li>`).join('')}</ul>`,
+      ppl: (f, now) => `<ul class="pl">${V.P.map((p, i) => `<li class="${(now ?? [V.t]).includes(i) ? 'now' : ''}"><b>${esc(p)}${i === V.me && !api.local ? ME : ''}</b>${f(i) || ''}</li>`).join('')}</ul>`,
       turn: (t = '') => `<h2>${V.mine && !api.local ? '내 차례예요' : `${u.nm(V.t)} 님 차례예요`}</h2>${t ? `<p>${t}</p>` : ''}`,
       input: (k, label, o = {}) => `<label class="f">${label}<input class="in" id="${k}" data-in="${k}" maxlength="${o.max || 14}" autocomplete="off" value="${esc(mem[k] ?? '')}"></label>`,
       form: (a, x, t = '내기') => `<form data-f="${K.J(a)}">${x}<button class="btn go wide">${t}</button></form>`,
