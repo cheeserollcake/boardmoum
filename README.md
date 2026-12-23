@@ -5,6 +5,12 @@
 - 디자인은 설정에서 글래스모피즘과 클레이 중에 고릅니다. 새 게임 페이지는 `common/app.js`를 먼저, `common/style.css`를 다음에 불러오고, 색은 `style.css` 맨 위의 이름(`--bg`, `--surf`, `--pri` 등)으로만 쓰면 두 디자인이 모두 적용됩니다.
 - 글씨체는 모든 페이지에서 프리텐다드를 씁니다. 글꼴 파일은 `common/fonts/`에 들어 있어 외부에서 불러오지 않습니다(SIL OFL 라이선스, `LICENSE.txt` 함께 보관).
 - `mosaic/` 모자이크 게임. 비밀코드는 `mosaic/words.js`에서 단계별로 추가합니다.
+- `justone/` `telestration/` `codenames/` `soclover/` `chameleon/` `fakeartist/` 새 게임들. 모두 `common/room.js` 뼈대를 씁니다.
+- 나머지 34개(노땡스, 플립7, 루미큐브, 스플랜더 등)는 폴더마다 `game.js` 하나이며 `common/kit.js`(카드·주사위·차례 도구)를 함께 씁니다.
+- `common/art.js` 홈페이지 버튼 그림입니다. 게임 목록은 `index.html`의 `GAMES`에 있습니다.
+- 낱말과 주제는 `eraser/words.js`, `jinxo/topics.js`, `grabmic/words.js`에서 자유롭게 더하거나 뺄 수 있습니다.
+- `common/room.js` 방·코드·QR·순서·시간·태블릿 한 대로 하기·화면 나누기 연습을 맡습니다. 새 게임은 `game.js`에 규칙과 화면만 쓰면 됩니다(파일 맨 위 설명 참고).
+- 게임 규칙은 새로 구현했고, 다른 사이트의 코드나 그림은 쓰지 않았습니다.
 - `vendor/` 외부 라이브러리(mqtt.js, qrcode-generator).
 
 ## 모자이크 규칙
@@ -25,7 +31,7 @@
 고칠 때마다 `index.html`과 `mosaic/index.html`의 `?v=` 값, `common/app.js`의 `VERSION`을 같은 새 값으로 바꿉니다. 그래야 브라우저가 예전 파일을 섞어 쓰지 않습니다.
 
 웹 주소(HTTPS)에 올려서 사용합니다. GitHub Pages면 별도 서버가 필요 없습니다.
-방 연결은 공개 MQTT 중계 서버를 거치며, 주소는 `mosaic/net.js`의 `BROKERS`에 있습니다.
+방 연결은 공개 MQTT 중계 서버를 거치며, 주소는 `common/net.js`의 `BROKERS`에 있습니다.
 
 ## 아이콘
 

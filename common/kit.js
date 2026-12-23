@@ -1,0 +1,80 @@
+/* 차례대로 하는 카드·주사위 게임이 함께 쓰는 도구. room.js 위에서 움직임
+   kit({ key, title, min, max, rules, options,
+     setup(G)             G.players, G.N, G.cfg, G.D(사람마다의 자료)가 채워진 채로 불림
+     todo(G) → [번호]      지금 할 일이 있는 사람
+     act(G, i, a)          i번 사람이 a를 함. true / 안내 글 / false
+     moves(G, i) → [a]     할 수 있는 일 몇 가지. 건너뛰기와 시험에 씀
+     free(G, i, a)         차례가 아니어도 할 수 있는 일이면 true. act가 2를 돌려주면 고르던 것이 지워지지 않음
+     next(G)               G.stage가 'end'일 때 '다음 라운드'
+     view(G, i) → V, html(V, u), score(G, i)
+   })
+   화면의 버튼: data-a 보내기, data-s 고르기, data-t 여러 개 고르기, data-in 글 쓰는 칸 */
+const K = {
+  R: n => Math.floor(Math.random() * n), one: a => a[Math.floor(Math.random() * a.length)],
+  range: (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i), sum: a => a.reduce((x, y) => x + y, 0),
+  times: (n, f) => Array.from({ length: n }, (_, i) => f(i)),
+  col: { r: '#c43a56', b: '#3063b8', g: '#27804d', y: '#a86f00', p: '#7b4fc0', k: '#3a3d48', w: '#75664a', o: '#c2541a', t: '#0f7f8c' },
+  nm: (G, i) => G.players[i]?.name ?? '', say(G, t) { G.log.push(K.j(t)); if (G.log.length > 30) G.log.shift(); },
+  // 조사 맞추기: '공작{을}' → '공작을', '3{을}' → '3을', '대사{으로}' → '대사로'
+  j: t => t.replace(/([가-힣]|\d)(['"]?)\{(을|이|은|이었|으로|과)\}/g, (_, c, q, p) => { const n = /\d/.test(c) ? { 0: 21, 1: 8, 3: 16, 6: 1, 7: 8, 8: 8 }[c] || 0 : (c.charCodeAt(0) - 44032) % 28; return c + q + (p === '으로' ? n && n !== 8 ? '으로' : '로' : n ? p : { 을: '를', 이: '가', 은: '는', 이었: '였', 과: '와' }[p]); }),
+  next: (G, i, ok = () => true) => { for (let k = 1; k <= G.N; k++) { const j = (i + k) % G.N; if (ok(j)) return j; } return -1; },
+  finish(G, pts, o = {}) {                         // 점수로 끝내기. o.low 낮은 점수가 이김, o.tie 같은 점수일 때 견줄 값
+    const s = o.low ? 1 : -1, t = o.tie || pts.map(() => 0), L = pts.map((p, i) => [i, p]).sort((a, b) => s * (a[1] - b[1]) || t[b[0]] - t[a[0]]), w = L.filter(x => x[1] === L[0][1] && t[x[0]] === t[L[0][0]]);
+    G.rank = L.map(([i, p]) => [i, p + (o.unit ?? '점')]); G.title = w.map(x => K.nm(G, x[0])).join(', ') + ' 님 승리!'; G.stage = 'over';
+  },
+  win(G, title, rank = null) { G.title = title; G.rank = rank; G.stage = 'over'; },
+  J: x => BG.esc(JSON.stringify(x)),
+};
+function kit(g) {
+  const idx = (G, id) => G.players.findIndex(p => p.id === id), stop = G => G.stage === 'end' || G.stage === 'over';
+  const todo = G => stop(G) ? [] : g.todo(G);
+  const act = (G, i, a) => {
+    if (a.do === 'next') { if (G.stage !== 'end' || a.n !== G.n) return false; G.n++; g.next(G); return true; }
+    if (stop(G) || !todo(G).includes(i) && !g.free?.(G, i, a)) return false; const r = g.act(G, i, a); if (typeof r === 'string') return r; if (r && r !== 2) G.n++; return !!r;
+  };
+  const ui = (V, api) => {
+    const { esc, mem } = api, key = V.mk ?? [api.me, V.rd, V.stage, V.sim ? '' : V.n].join('|'); if (mem.key !== key) { for (const k in mem) delete mem[k]; mem.key = key; }
+    const at = o => o.a ? ` data-a="${K.J(o.a)}"` : o.s ? ` data-s="${K.J(o.s)}"` : o.t ? ` data-t="${K.J(o.t)}"` : '';
+    const u = {
+      esc, m: mem, local: api.local, api, me: V.me, nm: i => esc(V.P[i] ?? ''), who: i => i === V.me ? '나' : esc(V.P[i] ?? ''),
+      btn: (t, a, o = {}) => `<button class="btn ${o.k ?? 'go'}"${at({ a })} ${o.dis ? 'disabled' : ''}>${t}</button>`,
+      sel: (t, s, on, o = {}) => `<button class="pill" aria-pressed="${!!on}"${at(o.a ? { a: o.a } : { s })} ${o.dis ? 'disabled' : ''}>${t}</button>`,
+      c: (t, o = {}) => { const b = o.a || o.s || o.t, T = b ? 'button' : 'span'; return `<${T} class="kc ${o.on ? 'on ' : ''}${o.k || ''}" style="--c:${K.col[o.c] || o.c || 'var(--ink)'}"${at(o)} ${b && o.dis ? 'disabled' : ''}${b ? ` aria-pressed="${!!o.on}"` : ''}><b>${t}</b>${o.u ? `<small>${o.u}</small>` : ''}</${T}>`; },
+      back: (t = '', o = {}) => u.c(t || '?', { ...o, k: 'back ' + (o.k || '') }),
+      row: (a, k = '') => `<div class="kr ${k}">${a.join('')}</div>`,
+      box: (h, x) => `<div class="card surf">${h ? `<h3>${h}</h3>` : ''}${x}</div>`,
+      die: (n, o = {}) => { const P = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]][n], T = o.a || o.s ? 'button' : 'span'; return `<${T} class="die ${o.on ? 'on' : ''}" style="${o.c ? `--c:${K.col[o.c]}` : ''}"${at(o)} aria-label="주사위 ${n ?? 'X'}">${P && !o.x ? K.times(9, i => `<i${P.includes(i) ? ' class="p"' : ''}></i>`).join('') : '<b>✕</b>'}</${T}>`; },
+      ppl: (f, now) => `<ul class="pl">${V.P.map((p, i) => `<li class="${(now ?? [V.t]).includes(i) ? 'now' : ''}"><b>${esc(p)}${i === V.me && !api.local ? ' (나)' : ''}</b>${f(i) || ''}</li>`).join('')}</ul>`,
+      turn: (t = '') => `<h2>${V.mine && !api.local ? '내 차례예요' : `${u.nm(V.t)} 님 차례예요`}</h2>${t ? `<p>${t}</p>` : ''}`,
+      input: (k, label, o = {}) => `<label class="f">${label}<input class="in" id="${k}" data-in="${k}" maxlength="${o.max || 14}" autocomplete="off" value="${esc(mem[k] ?? '')}"></label>`,
+      form: (a, x, t = '내기') => `<form data-f="${K.J(a)}">${x}<button class="btn go wide">${t}</button></form>`,
+      two: (a, b) => `<div class="two"><div class="col">${a}</div><div class="col">${b}</div></div>`,
+    }; return u;
+  };
+  const log = V => V.log.length ? `<ul class="lg">${V.log.map(x => `<li>${BG.esc(x)}</li>`).join('')}</ul>` : '';
+  playGame({
+    ...g, demo: window.DEMO, panel: window.PANEL,
+    start(players, cfg, old) { const G = { players: players.map(p => ({ id: p.id, name: p.name })), N: players.length, cfg, n: 0, t: 0, rd: 1, stage: '', log: [], D: players.map(() => ({})) }; g.setup(G, old); return G; },
+    pending: G => todo(G).map(i => G.players[i].id),
+    act: (G, id, a) => act(G, idx(G, id), a),
+    skip(G, id) { const i = idx(G, id), M = g.moves(G, i); if (M.length) act(G, i, K.one(M)); },
+    view(G, id) {
+      const i = idx(G, id), V = { ...g.view(G, i), me: i, t: G.t, P: G.players.map(p => p.name), rd: G.rd, stage: G.stage, n: G.n, over: G.stage === 'over', log: G.log.slice(-(g.logs ?? 3)), quiet: g.quiet };
+      V.k ??= G.rd + G.stage; V.score = g.score?.(G, i); if (V.over) { V.title = G.title; V.rank = G.rank; } return V;
+    },
+    html(V, api) {
+      const u = ui(V, api), head = V.over ? `<h2 class="big">${api.esc(V.title)}</h2>${V.rank ? `<table class="tbl">${V.rank.map(([i, s], k) => `<tr><td>${k + 1}</td><td>${u.nm(i)}</td><td>${api.esc(s)}</td></tr>`).join('')}</table>` : ''}` : '';
+      return K.j(head + (V.over && g.final ? g.final(V, u) : g.html(V, u)) + (V.stage === 'end' ? u.btn(V.go || '다음 라운드', { do: 'next', n: V.n }, { k: 'go wide' }) : '')) + log(V);
+    },
+    wire(el, V, api) {
+      const m = api.mem, each = (q, f) => el.querySelectorAll(q).forEach(f);
+      const fill = a => { const o = { ...a }; for (const k in o) if (typeof o[k] === 'string' && o[k][0] === '$') o[k] = m[o[k].slice(1)] ?? ''; return o; };
+      each('[data-a]', b => b.onclick = () => api.send(fill(JSON.parse(b.dataset.a))));
+      each('[data-s]', b => b.onclick = () => { Object.assign(m, JSON.parse(b.dataset.s)); api.redraw(); });
+      each('[data-t]', b => b.onclick = () => { const [k, v, max] = JSON.parse(b.dataset.t), L = m[k] ||= [], j = L.indexOf(v); if (j >= 0) L.splice(j, 1); else { if (max && L.length >= max) L.shift(); L.push(v); } api.redraw(); });
+      each('[data-in]', i => { i.oninput = () => m[i.dataset.in] = i.value; if (m[i.dataset.in] !== undefined) i.value = m[i.dataset.in]; });
+      each('[data-f]', f => f.onsubmit = e => { e.preventDefault(); f.querySelectorAll('[data-in]').forEach(i => m[i.dataset.in] = i.value); api.send(fill(JSON.parse(f.dataset.f))); });
+      g.after?.(el, V, api);
+    },
+  });
+}
