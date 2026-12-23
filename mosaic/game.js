@@ -395,15 +395,18 @@ function beep(f, d = .15) {
 /* ---------- 화면: 차례 ---------- */
 let ro = null, paused = false, lastT = 0;
 const holdTime = b => { const n = Date.now(); if (paused) b.endAt += n - lastT; lastT = n; };
+/* 스케치북 모양: 위에는 스프링, 왼쪽에는 1~6번 인덱스. now는 지금 그리는 번호(흰색) */
+const bookHtml = (canvas, now) => `<div class="book"><div class="idx" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map(i => `<i class="${i === now ? 'now' : ''}">${i + 1}</i>`).join('')}</div><div class="leaf"><div class="coil" aria-hidden="true"></div>${canvas}</div></div>`;
 function drawScreen() {
   const b = S.book, st = stepOf(b), piece = b.deal.pieces[st.i], who = holder(b), ink = b.ink[piece] ||= [];
   app.innerHTML = `<div class="play"><div class="info"><div class="secret">비밀코드 (${esc(who.name)}, ${st.i + 1}/6)<strong>${esc(b.deal.w)}</strong></div><div class="sec" role="timer"></div><div class="tbar"><i></i></div></div>
-    <div class="stage"><canvas id="cv" aria-label="그림 그리는 칸"></canvas></div>
+    <div class="stage">${bookHtml('<canvas id="cv" aria-label="그림 그리는 칸"></canvas>', st.i)}</div>
     <div class="tools"><button data-t="thin">가는 펜</button><button data-t="bold">굵은 펜</button><button data-t="era">지우개</button><button id="undo">되돌리기</button><button class="end" id="end">다 그렸어요</button></div></div>`;
   const cv = $('#cv'), stage = $('.stage'), PENS = { thin: [45, 0], bold: [110, 0], era: [230, 1] };
   const view = [0, 0, W, H]; let tool = 'thin', cur = null, pid = null;
   const fit = () => {
-    const aw = stage.clientWidth - 14, ah = stage.clientHeight - 14; if (aw < 20 || ah < 20) return;
+    const aw = stage.clientWidth - 48, ah = stage.clientHeight - 50;   // 인덱스·스프링·테두리 자리를 뺌
+    if (aw < 20 || ah < 20) return;
     const k = Math.min(aw / W, ah / H);              // 항상 스케치북 전체를 보여 줘서 내 칸이 어디인지 알 수 있게 함
     const d = Math.min(3, devicePixelRatio || 1);
     cv.style.width = view[2] * k + 'px'; cv.style.height = view[3] * k + 'px'; cv.width = Math.round(view[2] * k * d); cv.height = Math.round(view[3] * k * d);
@@ -505,7 +508,7 @@ function turnScreen() {
     : `<p style="font-size:18px">${V.some(p => p.id === me.id) ? '투표했어요.' : '다른 사람들이 투표하고 있어요.'} (${t.voted.length}/${V.length}명)</p>`) + '<p class="mute">모두 투표하면 결과가 나와요. 누가 무엇을 골랐는지는 나오지 않아요.</p>';
   else ui = h({ ok: '정답! +1점', vote: '인정! +1점', no: t.yes == null ? '아쉬워요' : '인정되지 않았어요' }[t.st], good ? 'blue' : 'coral') + pair + (t.yes == null ? '' : `<p style="font-size:19px">인정 <b>${t.yes}표</b>, 오답 <b>${t.no}표</b></p>`)
     + (S.host ? `<button class="btn go wide" id="vn">${queue().length ? `다음 차례: ${esc(guesser(r.order, queue()[0]).name)} 님` : '결과 보기'}</button>` : '<p class="mute">방장이 다음 차례로 넘겨요.</p>');
-  app.innerHTML = `<div class="box vote"><div class="pic"><canvas role="img" aria-label="${esc(t.owner)} 님 스케치북의 그림"></canvas></div><div class="vq">${chips}${ui}
+  app.innerHTML = `<div class="box vote"><div class="pic">${bookHtml(`<canvas role="img" aria-label="${esc(t.owner)} 님 스케치북의 그림"></canvas>`)}</div><div class="vq">${chips}${ui}
     ${S.host && !S.practice && t.stage !== 'result' && !(mineTurn && t.stage !== 'vote') ? '<button class="txt" id="sk">응답이 없으면 넘어가기</button>' : ''}</div></div>`;
   let ink = {}; try { ink = unpack(t.ink); } catch { }
   const cv = $('.pic canvas'); cv.width = 1200; cv.height = 900; paint(cv, { deal: { type: t.type }, ink }, [0, 0, W, H], null); app.scrollTop = top;

@@ -4,6 +4,8 @@ const T = { r: '분홍', b: '하늘' }, other = t => t === 'r' ? 'b' : 'r';
 const team = (G, t) => G.players.filter(p => G.team[p.id] === t);
 const left = (G, t) => G.role.filter((r, i) => r === t && !G.open[i]).length;
 const okTeams = G => ['r', 'b'].every(t => G.cap[t] && team(G, t).length >= 2);
+const plan = G => G.players.map(p => G.team[p.id] + (G.cap[G.team[p.id]] === p.id ? '*' : '')).join('');   // 지금 팀 배치
+const begin = G => { if (okTeams(G) && (G.local || G.players.every(p => G.go.includes(p.id)))) { G.stage = 'clue'; clock(G); } };
 function clock(G) { G.total = G.sec; G.until = G.sec ? Date.now() + G.sec * 1000 : 0; }
 function turn(G) { G.turn = other(G.turn); G.stage = 'clue'; G.clue = null; clock(G); }
 function win(G, t, why) { G.stage = 'over'; G.win = t; G.why = why; G.until = 0; }
@@ -34,19 +36,19 @@ playGame({
   rules: ['분홍 팀과 하늘 팀으로 나누고, 팀마다 팀장을 한 명 정해요.', '팀장만 어떤 단어가 우리 팀 것인지 볼 수 있어요.', '팀장은 한 단어와 숫자로 힌트를 줘요. 예: “바다, 2”는 바다와 관련된 우리 팀 단어가 2개라는 뜻이에요.', '팀원은 단어를 눌러 의견을 표시해요. 한 번 누르면 연두색(후보), 두 번은 우리 팀 색(선택), 세 번은 회색(제외), 네 번은 표시 지우기예요. 표시는 팀장과 팀원 모두에게 바로 보여요.', '상대 팀이 후보로 표시한 단어는 노란 테두리로 보여요.', '선택한 단어를 열어서 맞히면 계속 고를 수 있고, 힌트 숫자보다 하나 더 고를 수 있어요.', '상대 팀 단어나 행인을 고르면 차례가 끝나요. 암살자를 고르면 바로 져요!', '우리 팀 단어를 먼저 모두 찾으면 이겨요.'],
   options: [LEVEL_OPT, { key: 'sec', label: '한 차례 시간', values: [[0, '없음'], [60, '60초'], [90, '90초'], [120, '120초']], def: 0 }],
   start(players, cfg, old) {
-    const first = Math.random() < .5 ? 'r' : 'b', G = { players, sec: cfg.sec, stage: 'team', team: {}, cap: {}, words: shuffle(WORDS[cfg.level]).slice(0, 25), open: Array(25).fill(0), mark: { r: Array(25).fill(0), b: Array(25).fill(0) }, ev: null, turn: first, first, clue: null, log: [], until: 0 };
+    const first = Math.random() < .5 ? 'r' : 'b', G = { players, local: cfg.local, go: [], sec: cfg.sec, stage: 'team', team: {}, cap: {}, words: shuffle(WORDS[cfg.level]).slice(0, 25), open: Array(25).fill(0), mark: { r: Array(25).fill(0), b: Array(25).fill(0) }, ev: null, turn: first, first, clue: null, log: [], until: 0 };
     G.role = shuffle([...Array(9).fill(first), ...Array(8).fill(other(first)), ...Array(7).fill('n'), 'x']);
     players.forEach((p, i) => G.team[p.id] = old?.team?.[p.id] || (i % 2 ? 'b' : 'r')); for (const t of ['r', 'b']) { const L = team(G, t); G.cap[t] = L.length ? L[old ? (L.findIndex(p => p.id === old.cap[t]) + 1) % L.length : 0].id : null; }
     return G;
   },
-  pending: G => G.stage === 'clue' ? [G.cap[G.turn]] : G.stage === 'guess' ? team(G, G.turn).map(p => p.id).filter(id => id !== G.cap[G.turn]) : [],
+  pending: G => G.stage === 'team' ? (G.local || !okTeams(G) ? [] : G.players.map(p => p.id).filter(id => !G.go.includes(id))) : G.stage === 'clue' ? [G.cap[G.turn]] : G.stage === 'guess' ? team(G, G.turn).map(p => p.id).filter(id => id !== G.cap[G.turn]) : [],
   act(G, id, a) {
     const my = G.team[id], cap = G.cap[my] === id;
     if (G.stage === 'team') {
       const who = G.players.some(p => p.id === a.who) ? a.who : id;
-      if (a.do === 'team' && T[a.t]) { const o = G.team[who]; if (o === a.t) return false; if (G.cap[o] === who) G.cap[o] = null; G.team[who] = a.t; if (!G.cap[o]) G.cap[o] = team(G, o)[0]?.id || null; G.cap[a.t] ||= who; return true; }
-      if (a.do === 'cap') { G.cap[G.team[who]] = who; return true; }
-      if (a.do === 'go') { if (!okTeams(G)) return '팀마다 두 명 이상이 필요해요.'; G.stage = 'clue'; clock(G); return true; }
+      if (a.do === 'team' && T[a.t]) { const o = G.team[who]; if (o === a.t) return false; if (G.cap[o] === who) G.cap[o] = null; G.team[who] = a.t; if (!G.cap[o]) G.cap[o] = team(G, o)[0]?.id || null; G.cap[a.t] ||= who; G.go = []; return true; }
+      if (a.do === 'cap') { if (G.cap[G.team[who]] === who) return false; G.cap[G.team[who]] = who; G.go = []; return true; }
+      if (a.do === 'go') { if (!okTeams(G)) return '팀마다 두 명 이상이 필요해요.'; if (a.v !== plan(G)) return '팀이 방금 바뀌었어요. 다시 확인해 주세요.'; if (!G.go.includes(id)) G.go.push(id); begin(G); return true; }   // 모두 눌러야 시작. 팀이 바뀌면 처음부터 다시
       return false;
     }
     // 의견 표시: 0 없음, 1 후보, 2 선택, 3 제외. 차례와 상관없이 팀원이면 언제나 바꿀 수 있고, 카드를 열어도 다른 표시는 남음
@@ -58,23 +60,24 @@ playGame({
       const n = Math.max(0, Math.min(9, +a.n || 0)); G.clue = { t, n, by: my }; G.tries = n ? n + 1 : 25; G.hit = 0; G.stage = 'guess'; G.log.push([my, t, n, []]); clock(G); return true;
     }
     if (a.do === 'pick' && G.stage === 'guess' && !cap && a.i >= 0 && a.i < 25 && !G.open[a.i]) {
-      if (G.mark[my][a.i] !== 2) return '두 번 눌러 선택한 단어만 열 수 있어요.'; const r = G.role[a.i]; G.open[a.i] = 1 + G.role.filter((x, i) => x === r && G.open[i]).length; G.ev = { n: Date.now(), i: a.i, r, by: my, v: G.open[a.i] - 1 };   // open: 같은 종류 가운데 몇 번째로 열렸는지(그림 고르기) G.log.at(-1)[3].push([G.words[a.i], r]); G.tries--; G.hit++;
+      if (G.mark[my][a.i] !== 2) return '두 번 눌러 선택한 단어만 열 수 있어요.'; const r = G.role[a.i]; G.open[a.i] = 1 + G.role.filter((x, i) => x === r && G.open[i]).length; G.ev = { n: Date.now(), i: a.i, r, by: my, v: G.open[a.i] - 1 };   // open: 같은 종류 가운데 몇 번째로 열렸는지(그림 고르기)
+      G.log.at(-1)[3].push([G.words[a.i], r]); G.tries--; G.hit++;
       if (r === 'x') win(G, other(my), 'x'); else if (r !== 'n' && !left(G, r)) win(G, r, 'all'); else if (r !== my || !G.tries) turn(G); return true;
     }
     if (a.do === 'stop' && G.stage === 'guess' && !cap) { if (!G.hit) return '적어도 한 단어는 골라야 해요.'; turn(G); return true; }
   },
   timeout(G) { if (G.stage === 'clue' || G.stage === 'guess') turn(G); },
-  skip(G) { turn(G); },
+  skip(G, id) { if (G.stage === 'team') { if (!G.go.includes(id)) G.go.push(id); begin(G); } else turn(G); },
   view(G, id) {
     const my = G.team[id], cap = G.cap[my] === id, all = G.stage === 'over';
     const V = { k: G.stage + G.log.length, stage: G.stage, my, cap, over: all, turn: G.turn, win: G.win, why: G.why, clue: G.clue, tries: G.tries, hit: G.hit, sec: G.sec, L: [left(G, 'r'), left(G, 'b')], log: G.log.slice(-6) };
-    if (G.stage === 'team') { V.P = G.players.map(p => [p.id, p.name, G.team[p.id], G.cap[G.team[p.id]] === p.id]); V.ok = okTeams(G); return V; }
+    if (G.stage === 'team') { V.P = G.players.map(p => [p.id, p.name, G.team[p.id], G.cap[G.team[p.id]] === p.id, G.go.includes(p.id)]); V.ok = okTeams(G); V.v = plan(G); V.go = G.go.includes(id); V.n = G.local ? '' : ` (${G.go.length}/${G.players.length}명)`; return V; }
     V.ev = G.ev; const o = other(my); if (!all) { V.M = G.mark[my].join(''); V.Y = G.mark[o].map((m, i) => (m === 1 || m === 2) && !G.open[i] ? 1 : 0).join(''); }
     V.W = G.words.map((w, i) => [w, G.open[i], G.open[i] || cap || all ? G.role[i] : '']); V.capName = G.players.find(p => p.id === G.cap[G.turn])?.name || '';
     V.score = { label: '남은 단어', each: [['분홍', V.L[0]], ['하늘', V.L[1]]] }; return V;
   },
   html(V, { esc, me, mem }) {
-    if (V.stage === 'team') return `<h2>팀을 정해요</h2><p>이름을 누르면 팀이 바뀌어요. 별을 누르면 팀장이 돼요.</p><div class="cn-teams">${['r', 'b'].map(t => `<div class="card surf cn-${t}"><h3>${T[t]} 팀</h3>${V.P.filter(p => p[2] === t).map(p => `<div class="cn-p"><button class="pill" data-sw="${esc(p[0])}" data-to="${other(t)}">${esc(p[1])}${p[0] === me ? ' (나)' : ''}</button><button class="ic" data-cap="${esc(p[0])}" aria-label="${esc(p[1])} 팀장으로" aria-pressed="${p[3]}">${p[3] ? '★' : '☆'}</button></div>`).join('')}</div>`).join('')}</div><button class="btn go wide" id="go" ${V.ok ? '' : 'disabled'}>이대로 시작</button>`;
+    if (V.stage === 'team') return `<h2>팀을 정해요</h2><p>이름을 누르면 팀이 바뀌어요. 별을 누르면 팀장이 돼요.</p><div class="cn-teams">${['r', 'b'].map(t => `<div class="card surf cn-${t}"><h3>${T[t]} 팀</h3>${V.P.filter(p => p[2] === t).map(p => `<div class="cn-p"><button class="pill" data-sw="${esc(p[0])}" data-to="${other(t)}">${esc(p[1])}${p[0] === me ? ' (나)' : ''}${p[4] ? ' <b class="cn-go" aria-label="시작 누름">✓</b>' : ''}</button><button class="ic" data-cap="${esc(p[0])}" aria-label="${esc(p[1])} 팀장으로" aria-pressed="${p[3]}">${p[3] ? '★' : '☆'}</button></div>`).join('')}</div>`).join('')}</div>${V.go ? `<p><b>눌렀어요.${V.n}</b> 모두 누르면 시작해요. 팀이나 팀장을 바꾸면 모두 다시 눌러야 해요.</p>` : `<button class="btn go wide" id="go" ${V.ok ? '' : 'disabled'}>이대로 시작${V.ok ? V.n : ''}</button>${V.ok ? (V.n ? '<p class="mute">모두 눌러야 시작해요.</p>' : '') : '<p class="mute">팀마다 두 명 이상이 필요해요.</p>'}`}`;
     const mine = V.my === V.turn;
     const head = V.over ? `<h2 style="color:var(--${V.win === 'r' ? 'coral' : 'blue'})">${T[V.win]} 팀 승리!</h2><p>${V.why === 'x' ? `${T[other(V.win)]} 팀이 암살자를 골랐어요.` : '팀 단어를 모두 찾았어요.'}</p>`
       : `<div class="top"><div><p class="mute">나는 ${T[V.my]} 팀${V.cap ? ' 팀장' : ''} · <button class="txt" id="snd" style="font-size:inherit">${CN.on() ? '소리 끄기' : '소리 켜기'}</button></p><h2><span class="cn-tag cn-${V.turn}">${T[V.turn]} 팀 차례</span></h2></div><span class="clock" data-clock></span></div>`;
@@ -94,7 +97,7 @@ playGame({
   wire(el, V, api) {
     const { send, mem } = api;
     const on = (q, f) => el.querySelectorAll(q).forEach(b => b.onclick = () => f(b));
-    on('[data-sw]', b => send({ do: 'team', who: b.dataset.sw, t: b.dataset.to })); on('[data-cap]', b => send({ do: 'cap', who: b.dataset.cap })); on('#go', () => send({ do: 'go' }));
+    on('[data-sw]', b => send({ do: 'team', who: b.dataset.sw, t: b.dataset.to })); on('[data-cap]', b => send({ do: 'cap', who: b.dataset.cap })); on('#go', () => send({ do: 'go', v: V.v }));
     on('[data-n]', b => { mem.n = +b.dataset.n; el.querySelectorAll('[data-n]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
     const f = el.querySelector('#hf'); if (f) f.onsubmit = e => { e.preventDefault(); send({ do: 'clue', t: el.querySelector('#h').value, n: mem.n ?? 1 }); };
     on('#snd', b => { CN.toggle(); b.textContent = CN.on() ? '소리 끄기' : '소리 켜기'; });
