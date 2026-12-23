@@ -18,6 +18,12 @@
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const normText = x => String(x ?? '').normalize('NFC').replace(/\s/g, '').toLowerCase();
 const cut = (x, n = 20) => String(x ?? '').trim().replace(/\s+/g, ' ').slice(0, n);
+/* 답 인정 투표. 투표할 사람이 모두 골라야 끝나고, 절반을 넘어야 인정(동점은 인정 안 함). votes: { 사람: true 인정 / false 오답 / null 건너뜀 } */
+const VOTE = {
+  left: (votes, who) => who.filter(p => !(p in votes)), won: (votes, who) => who.filter(p => votes[p] === true).length * 2 > who.length,
+  text(votes) { const a = Object.values(votes), y = a.filter(v => v === true).length, n = a.filter(v => v === false).length, z = a.length - y - n; return `투표 결과: 인정 ${y}표, 오답 ${n}표${z ? `, 안 고름 ${z}명` : ''}`; },
+  RULE: '답이 똑같지 않으면 투표로 정해요. 모두 골라야 끝나고, 절반이 넘게 인정해야 정답이에요. 동점이면 인정되지 않아요.',
+};
 const LEVEL_OPT = { key: 'level', label: '단어 단계', values: [[1, '1단계'], [2, '2단계'], [3, '3단계']], def: 1 };
 /* 그림: 1000x750 좌표. 획 { c: 색, w: 굵기, p: [x,y,...] } */
 function paintInk(cv, strokes) {

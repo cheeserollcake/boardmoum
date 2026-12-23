@@ -107,7 +107,7 @@ function act(id, a) {                           // 답, 투표 요청, 투표를
 }
 function countVotes(force) {
   const t = S.room.turn; if (!force && !voters(t).every(p => t.voted.includes(p.id))) return;
-  const a = Object.values(S.ballots); t.yes = a.filter(Boolean).length; t.no = a.length - t.yes; endAct(t.yes > t.no ? 'vote' : 'no');
+  const a = Object.values(S.ballots); t.yes = a.filter(Boolean).length; t.no = a.length - t.yes; endAct(t.yes * 2 > Math.max(a.length, voters(t).length) ? 'vote' : 'no');   // 절반을 넘어야 인정, 동점은 인정 안 함
 }
 function endAct(st) {
   const r = S.room, t = r.turn; t.stage = 'result'; t.st = st; r.results[t.id] = { st, guess: t.guess, who: t.who };
@@ -515,7 +515,7 @@ function turnScreen() {
   on('#yes', () => send({ do: 'ask', yes: true }, dev)); on('#no', () => send({ do: 'ask', yes: false }, dev));
   on('#y', () => send({ do: 'vote', yes: true }, asker.id)); on('#n', () => send({ do: 'vote', yes: false }, asker.id));
   on('#vn', nextTurn);
-  on('#sk', async () => { if (await BG.confirm('기다리지 않고 넘어갈까요?', t.stage === 'vote' ? '지금까지 나온 표로만 정해요.' : '이 스케치북은 틀린 것으로 해요.', '넘어가기') && r.turn === t && t.stage !== 'result') { t.w = r.deal[t.id].w; t.stage === 'vote' ? countVotes(true) : endAct('no'); changed(); } });
+  on('#sk', async () => { if (await BG.confirm('기다리지 않고 넘어갈까요?', t.stage === 'vote' ? '고르지 않은 사람은 인정하지 않은 것으로 계산해요.' : '이 스케치북은 틀린 것으로 해요.', '넘어가기') && r.turn === t && t.stage !== 'result') { t.w = r.deal[t.id].w; t.stage === 'vote' ? countVotes(true) : endAct('no'); changed(); } });
 }
 function doneScreen() {                         // 모두 맞힌 뒤
   const r = S.room, L = r.order.map(p => [p, r.results[bookOf(p.id)], r.deal[bookOf(p.id)]]).filter(x => x[1]), ok = L.filter(x => x[1].st !== 'no').length, owner = r.order.find(p => p.id === S.book.owner), top = app.scrollTop;

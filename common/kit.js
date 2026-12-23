@@ -5,6 +5,7 @@
      act(G, i, a)          i번 사람이 a를 함. true / 안내 글 / false
      moves(G, i) → [a]     할 수 있는 일 몇 가지. 건너뛰기와 시험에 씀
      free(G, i, a)         차례가 아니어도 할 수 있는 일이면 true. act가 2를 돌려주면 고르던 것이 지워지지 않음
+     pass(G, i)            건너뛸 때 moves 대신 할 일이 있으면 하고 true
      next(G)               G.stage가 'end'일 때 '다음 라운드'
      view(G, i) → V, html(V, u), score(G, i)
    })
@@ -57,7 +58,7 @@ function kit(g) {
     start(players, cfg, old) { const G = { players: players.map(p => ({ id: p.id, name: p.name })), N: players.length, cfg, n: 0, t: 0, rd: 1, stage: '', log: [], D: players.map(() => ({})) }; g.setup(G, old); return G; },
     pending: G => todo(G).map(i => G.players[i].id),
     act: (G, id, a) => act(G, idx(G, id), a),
-    skip(G, id) { const i = idx(G, id), M = g.moves(G, i); if (M.length) act(G, i, K.one(M)); },
+    skip(G, id) { const i = idx(G, id); if (g.pass?.(G, i)) { G.n++; return; } const M = g.moves(G, i); if (M.length) act(G, i, K.one(M)); },
     view(G, id) {
       const i = idx(G, id), V = { ...g.view(G, i), me: i, t: G.t, P: G.players.map(p => p.name), rd: G.rd, stage: G.stage, n: G.n, over: G.stage === 'over', log: G.log.slice(-(g.logs ?? 3)), quiet: g.quiet };
       V.k ??= G.rd + G.stage; V.score = g.score?.(G, i); if (V.over) { V.title = G.title; V.rank = G.rank; } return V;

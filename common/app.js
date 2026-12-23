@@ -1,7 +1,7 @@
 /* 모든 페이지가 함께 쓰는 것: 설정 저장, 비밀번호 확인, 대화상자, 홈으로 나가기 */
 const BG = (() => {
   const KEY = 'bg.settings';
-  const VERSION = '1223-1400';                           // 화면에 보이는 버전. 새로 올렸는데 그대로면 예전 파일이 열린 것
+  const VERSION = '1223-1500';                           // 화면에 보이는 버전. 새로 올렸는데 그대로면 예전 파일이 열린 것
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
   const settings = () => ({ lock: false, salt: '', hash: '', design: 'glass', ...load(KEY, {}) });
