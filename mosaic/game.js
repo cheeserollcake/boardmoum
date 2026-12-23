@@ -17,7 +17,7 @@ let me = SIM ? { id: '', name: '' } : BG.load('bg.mosaic.me', null) || { id: BG.
 if (!SIM) BG.save('bg.mosaic.me', me);
 let S = null;      // {code, host, room, book, bags, at}
 let net = null, beat = null, tick = null, links = 0, joinFail = null, sent = 0;
-const persist = () => { if (SIM) return; if (S) { S.at = Date.now(); if (!BG.save(SAVE, S)) S.nosave = true; } else BG.save(SAVE, null); };
+const persist = () => { if (SIM) return; if (S) { S.at = Date.now(); if (!BG.keep(SAVE, S)) S.nosave = true; } else BG.keep(SAVE, null); };
 
 /* ---------- 규칙 ---------- */
 /* 스케치북 한 권이 도는 길. 자리 번호는 처음 그리는 사람을 0으로 셈.
@@ -45,7 +45,7 @@ const levelPick = r => `<div class="seg">${LEVELS.map(v => `<button type="button
 const wireLevel = r => app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { r.cfg.level = +b.dataset.lv; changed(); });
 function startRound() {
   const r = S.room, used = [];
-  r.round++; r.phase = 'play'; r.results = {}; r.ready = []; r.turn = null; r.over = r.force = false; S.inks = {}; S.ballots = {}; S.act = null; clearTimeout(botT); r.order = r.players.map(p => ({ ...p })); r.deal = {};
+  r.round++; r.phase = 'play'; r.results = {}; r.ready = []; r.nx = []; r.turn = null; r.over = r.force = false; S.inks = {}; S.ballots = {}; S.act = null; clearTimeout(botT); r.order = r.players.map(p => ({ ...p })); r.deal = {};
   const lv = levelOf(r), words = S.practice === 'friends' ? Object.keys(SAMPLES) : WORDS[lv]; r.level = lv;
   for (const p of S.practice === 'all' ? r.order.slice(0, 1) : r.order) {
     const w = draw('w' + (S.practice === 'friends' ? 'f' : lv), words, used); used.push(w);
@@ -67,8 +67,9 @@ const myPic = () => {                           // 방장이 받았다고 확인
   const b = S.book, r = S.room; return b?.stage === 'ready' && r && !(r.round === b.round && r.ready.includes(me.id)) ? { round: b.round, ink: pack(b) } : null;
 };
 const myAct = () => {                           // 아직 반영되지 않은 내 답이나 투표
-  const a = S.act, t = S.room?.turn; if (!a || !t || a.key !== t.key) return null;
-  return (a.do === 'answer' && t.stage === 'guess') || (a.do === 'ask' && t.stage === 'ask') || (a.do === 'vote' && t.stage === 'vote' && !t.voted.includes(me.id)) ? a : null;
+  const a = S.act, t = S.room?.turn; if (a?.do === 'round') return S.room?.over && a.key === 'r' + S.room.round && !S.room.nx.includes(me.id) ? a : null;
+  if (!a || !t || a.key !== t.key) return null;
+  return (a.do === 'answer' && t.stage === 'guess') || (a.do === 'ask' && t.stage === 'ask') || (a.do === 'next' && t.stage === 'result' && !t.nx.includes(me.id)) || (a.do === 'vote' && t.stage === 'vote' && !t.voted.includes(me.id)) ? a : null;
 };
 const hello = () => net?.send({ t: 'hi', id: me.id, name: me.name, v: S.room?.v || 0, pic: myPic(), act: myAct() });
 
@@ -90,10 +91,13 @@ function openNext() {
   const r = S.room; if (r.phase !== 'play' || r.turn || (unready().length && !r.force)) return;
   const id = queue()[0]; r.over = !id && !unready().length; if (!id) return;
   const g = guesser(r.order, id); S.ballots = {};
-  r.turn = { key: r.round + ':' + id, id, gid: g.id, who: g.name, owner: r.order.find(p => p.id === id).name, type: r.deal[id].type, ink: S.inks[id] || null, stage: 'guess', guess: '', w: '', voted: [] };
+  r.turn = { key: r.round + ':' + id, id, gid: g.id, who: g.name, owner: r.order.find(p => p.id === id).name, type: r.deal[id].type, ink: S.inks[id] || null, stage: 'guess', guess: '', w: '', voted: [], nx: [] };
 }
 function act(id, a) {                           // 답, 투표 요청, 투표를 반영. id는 기기(연습에서는 사람)
-  const r = S.room, t = r.turn; if (!a || !t || a.key !== t.key) return false;
+  const r = S.room, t = r.turn; if (!a) return false;
+  if (a.do === 'round') { if (r.phase !== 'play' || !r.over || a.key !== 'r' + r.round || r.nx.includes(id) || !here().includes(id)) return false; r.nx.push(id); allNext(); return true; }
+  if (!t || a.key !== t.key) return false;
+  if (a.do === 'next') { if (t.stage !== 'result' || t.nx.includes(id) || !here().includes(id)) return false; t.nx.push(id); allNext(); return true; }
   const w = r.deal[t.id].w;
   if (a.do === 'answer' && t.stage === 'guess' && id === t.id) {
     t.guess = String(a.guess || '').trim().slice(0, 20); t.w = w;
@@ -113,13 +117,20 @@ function endAct(st) {
   const r = S.room, t = r.turn; t.stage = 'result'; t.st = st; r.results[t.id] = { st, guess: t.guess, who: t.who };
   if (st !== 'no') { r.score++; (r.pts[t.gid] ||= { name: t.who, n: 0 }).n++; }
 }
+/* 다음 차례, 다음 라운드: 방에 있는 모두가 눌러야 넘어감 */
+const here = () => S.room.order.filter(p => inRoom(p.id) && S.room.ready.includes(p.id)).map(p => p.id);   // 아직 그리는 사람은 기다리지 않음
+function allNext(force) {
+  const r = S.room, t = r.turn, L = t ? t.nx : r.nx; if (t ? t.stage !== 'result' : !r.over) return; if (!force && !here().every(id => L.includes(id))) return;
+  if (t) { r.turn = null; openNext(); } else startRound();
+}
 const nextTurn = () => { S.room.turn = null; openNext(); changed(); };
+const r_over = () => S.room.over && S.room.nx.length;
 function gone(id) {                             // 나간 기기를 기다리지 않도록
   const t = S.room.turn; if (S.room.phase !== 'play') return;
-  if (!t) openNext(); else if (t.id === id && t.stage !== 'result') endAct('no'); else if (t.stage === 'vote') countVotes();
+  if (!t) { openNext(); if (r_over()) allNext(); } else if (t.stage === 'result') allNext(); else if (t.id === id) endAct('no'); else if (t.stage === 'vote') countVotes();
 }
 function send(a, as) {                          // 화면에서 누른 것
-  a.key = S.room.turn.key;
+  a.key = a.do === 'round' ? 'r' + S.room.round : S.room.turn.key;
   if (S.host) { if (act(as || me.id, a)) changed(); } else { S.act = a; persist(); hello(); render(); }
 }
 let botT = null;
@@ -493,6 +504,10 @@ function waitScreen() {
   $('#out').onclick = askLeave;
   if ($('#fs')) $('#fs').onclick = async () => { if (await BG.confirm('먼저 시작할까요?', '아직 그리는 스케치북은 준비되는 대로 맞혀요.', '시작')) { r.force = true; openNext(); changed(); } };
 }
+/* 모두가 누르는 '다음' 버튼. 연습 가운데 혼자 하는 두 방식은 한 번만 누르면 됨 */
+const nextBtn = (id, label, L) => { const n = ` (${L.length}/${here().length}명)`; return S.practice ? `<button class="btn go wide" id="${id}">${label}</button>` : L.includes(me.id) || myAct() ? `<button class="btn go wide" disabled>눌렀어요${n}</button><p class="mute">모두 눌러야 넘어가요.</p>` : `<button class="btn go wide" id="${id}">${label}${n}</button><p class="mute">모두 눌러야 넘어가요.</p>`; };
+const forceBtn = L => S.host && !S.practice && L.includes(me.id) ? '<button class="txt" id="fn">응답이 없으면 넘어가기</button>' : '';
+const wireForce = () => { if ($('#fn')) $('#fn').onclick = async () => { const k = shown; if (await BG.confirm('기다리지 않고 넘어갈까요?', '아직 누르지 않은 사람이 있어요.', '넘어가기') && k === shown) { allNext(true); changed(); } }; };
 /* 맞히는 차례: 모든 기기에 같은 그림. 맞힐 사람의 기기에만 답 쓰는 칸이 나옴 */
 function turnScreen() {
   const r = S.room, t = r.turn, V = voters(t), wait = myAct(), all = S.practice === 'all', mineTurn = all || (S.practice ? t.gid : t.id) === me.id, who = esc(t.who), top = app.scrollTop;
@@ -507,9 +522,9 @@ function turnScreen() {
   else if (t.stage === 'vote') ui = h('정답으로 인정할까요?') + pair + (asker && !wait ? `<p><b>${esc(all || S.practice ? asker.name : guesser(r.order, me.id).name)}</b> 님이 골라 주세요.</p><div class="row"><button class="btn" id="y">인정하기</button><button class="btn go" id="n">오답</button></div>`
     : `<p style="font-size:18px">${V.some(p => p.id === me.id) ? '투표했어요.' : '다른 사람들이 투표하고 있어요.'} (${t.voted.length}/${V.length}명)</p>`) + '<p class="mute">모두 투표하면 결과가 나와요. 누가 무엇을 골랐는지는 나오지 않아요.</p>';
   else ui = h({ ok: '정답! +1점', vote: '인정! +1점', no: t.yes == null ? '아쉬워요' : '인정되지 않았어요' }[t.st], good ? 'blue' : 'coral') + pair + (t.yes == null ? '' : `<p style="font-size:19px">인정 <b>${t.yes}표</b>, 오답 <b>${t.no}표</b></p>`)
-    + (S.host ? `<button class="btn go wide" id="vn">${queue().length ? `다음 차례: ${esc(guesser(r.order, queue()[0]).name)} 님` : '결과 보기'}</button>` : '<p class="mute">방장이 다음 차례로 넘겨요.</p>');
+    + nextBtn('vn', queue().length ? `다음 차례: ${esc(guesser(r.order, queue()[0]).name)} 님` : '결과 보기', t.nx);
   app.innerHTML = `<div class="box vote"><div class="pic">${bookHtml(`<canvas role="img" aria-label="${esc(t.owner)} 님 스케치북의 그림"></canvas>`)}</div><div class="vq">${chips}${ui}
-    ${S.host && !S.practice && t.stage !== 'result' && !(mineTurn && t.stage !== 'vote') ? '<button class="txt" id="sk">응답이 없으면 넘어가기</button>' : ''}</div></div>`;
+    ${S.host && !S.practice && t.stage !== 'result' && !(mineTurn && t.stage !== 'vote') ? '<button class="txt" id="sk">응답이 없으면 넘어가기</button>' : ''}${t.stage === 'result' ? forceBtn(t.nx) : ''}</div></div>`;
   let ink = {}; try { ink = unpack(t.ink); } catch { }
   const cv = $('.pic canvas'); cv.width = 1200; cv.height = 900; paint(cv, { deal: { type: t.type }, ink }, [0, 0, W, H], null); app.scrollTop = top;
   const on = (id, f) => { if ($(id)) $(id).onclick = f; }, dev = S.practice ? t.id : me.id;
@@ -517,7 +532,7 @@ function turnScreen() {
   on('#giveup', async () => { if (await BG.confirm('답을 내지 않을까요?', '이 스케치북은 틀린 것으로 해요.', '모르겠어요') && S?.room.turn === t) send({ do: 'answer', guess: '' }, dev); });
   on('#yes', () => send({ do: 'ask', yes: true }, dev)); on('#no', () => send({ do: 'ask', yes: false }, dev));
   on('#y', () => send({ do: 'vote', yes: true }, asker.id)); on('#n', () => send({ do: 'vote', yes: false }, asker.id));
-  on('#vn', nextTurn);
+  on('#vn', () => S.practice ? nextTurn() : send({ do: 'next' })); wireForce();
   on('#sk', async () => { if (await BG.confirm('기다리지 않고 넘어갈까요?', t.stage === 'vote' ? '고르지 않은 사람은 인정하지 않은 것으로 계산해요.' : '이 스케치북은 틀린 것으로 해요.', '넘어가기') && r.turn === t && t.stage !== 'result') { t.w = r.deal[t.id].w; t.stage === 'vote' ? countVotes(true) : endAct('no'); changed(); } });
 }
 function doneScreen() {                         // 모두 맞힌 뒤
@@ -525,10 +540,10 @@ function doneScreen() {                         // 모두 맞힌 뒤
   app.innerHTML = `<div class="box"><h2>${r.round}라운드 결과</h2>${S.practice === 'friends' ? '' : `<p class="mute">이번 단어: ${r.level}단계</p>`}<p style="font-size:19px">스케치북 ${L.length}권 중 <b>${ok}권</b>을 맞혔어요.</p>
     <ol class="list">${L.map(([p, x, d]) => `<li class="surf"><b>${esc(p.name)}</b><span class="mute" style="text-align:right">${esc(d.w)}${x.st === 'ok' ? '' : `, 쓴 답: ${esc(x.guess) || '없음'}`}</span><span class="n" style="${x.st === 'no' ? 'background:var(--field);color:var(--mute)' : ''}">${x.st === 'no' ? '0' : '+1'}</span></li>`).join('')}</ol>
     ${S.practice ? tip('실제로는 기기를 주인에게 돌려주고 다음 라운드를 시작해요.') : `<p><b>${esc(owner.name)}</b> 님에게 이 기기를 돌려주세요.</p>`}
-    ${S.host ? `${S.practice === 'friends' ? '' : `<div><b>다음 라운드 단어 단계</b>${levelPick(r)}</div>`}<button class="btn go wide" id="nr">${S.practice ? '한 번 더 연습' : '다음 라운드'}</button><button class="btn sub wide" id="lb">${S.practice ? '연습 설정 바꾸기' : '대기실로 (순서 바꾸기)'}</button>` : `<p class="mute">방장이 다음 라운드를 시작하면 자동으로 넘어가요. 다음 단어는 ${levelOf(r)}단계예요.</p>`}${outBtn()}</div>`;
+    ${S.host ? `${S.practice === 'friends' ? '' : `<div><b>다음 라운드 단어 단계</b>${levelPick(r)}</div>`}${nextBtn('nr', S.practice ? '한 번 더 연습' : '다음 라운드', r.nx)}${forceBtn(r.nx)}<button class="btn sub wide" id="lb">${S.practice ? '연습 설정 바꾸기' : '대기실로 (순서 바꾸기)'}</button>` : `<p>다음 단어는 ${levelOf(r)}단계예요.</p>${nextBtn('nr', '다음 라운드', r.nx)}`}${outBtn()}</div>`;
   app.scrollTop = top; $('#out').onclick = askLeave;
   wireLevel(r);
-  if ($('#nr')) { $('#nr').onclick = startRound; $('#lb').onclick = () => { r.phase = 'lobby'; changed(); }; }
+  if ($('#nr')) $('#nr').onclick = () => S.practice ? startRound() : send({ do: 'round' }); if ($('#lb')) $('#lb').onclick = () => { r.phase = 'lobby'; changed(); }; wireForce();
 }
 
 let shown = '';
@@ -549,7 +564,7 @@ function render() {
   report();
   // 다른 기기 소식이 와도 그리던 화면이나 쓰던 답은 다시 그리지 않음
   const t = r.turn, wait = b.stage === 'ready' && b.round === r.round;
-  const key = !wait ? [b.round, b.turn, b.stage].join() : t ? [t.key, t.stage, t.voted.length, !!myAct(), t.stage === 'vote' ? r.players.length : ''].join() : r.over ? 'over' + r.v : 'wait' + r.v;
+  const key = !wait ? [b.round, b.turn, b.stage].join() : t ? [t.key, t.stage, t.voted.length, t.nx.length, !!myAct(), t.stage === 'vote' ? r.players.length : ''].join() : r.over ? 'over' + r.v + !!myAct() : 'wait' + r.v;
   if (key === shown) return; if (t && wait && !shown.startsWith(t.key)) app.scrollTop = 0;
   shown = key; ro?.disconnect(); clearInterval(tick);
   if (wait) return t ? turnScreen() : r.over ? doneScreen() : waitScreen();
@@ -559,9 +574,9 @@ function render() {
 /* ---------- 시작 ---------- */
 if (SIM) simBoot();
 else {
-BG.guardHome($('#home'));
+BG.guardHome($('#home'), { playing: () => !!S && !(S.practice && S.room?.phase === 'lobby' && !stopSplit), reset: async () => { const s = S, n = net; S = null; clearInterval(beat); persist(); if (n && s) { await n.send(s.host ? { t: 'end' } : { t: 'bye', id: me.id }); await new Promise(r => setTimeout(r, 250)); } } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S && net) S.host ? push() : hello(); });
-const old = BG.load(SAVE, null), want = cleanCode(decodeURIComponent(location.hash.slice(1)));
+const old = BG.kept(SAVE), want = cleanCode(decodeURIComponent(location.hash.slice(1)));
 if (old?.room && Date.now() - old.at < 6 * 3600e3 && (!want || want === old.code)) { S = old; sync(); S.practice ? status(0) : connect(); render(); tend(); }
 else menu();
 addEventListener('hashchange', () => { if (!S) menu(); else if (cleanCode(location.hash.slice(1)) !== S.code) location.reload(); });

@@ -1,9 +1,13 @@
 /* 모든 페이지가 함께 쓰는 것: 설정 저장, 비밀번호 확인, 대화상자, 홈으로 나가기 */
 const BG = (() => {
   const KEY = 'bg.settings';
-  const VERSION = '1223-2000';                           // 화면에 보이는 버전. 새로 올렸는데 그대로면 예전 파일이 열린 것
+  const VERSION = '1223-2700';                           // 화면에 보이는 버전. 새로 올렸는데 그대로면 예전 파일이 열린 것
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+  /* 하던 게임은 이 탭에만 둠: 새로 고침하면 이어지고, 홈으로 나가거나 탭을 닫으면 사라짐 */
+  const keep = (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+  const kept = k => { try { localStorage.removeItem(k); return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } };
+  const forget = () => { try { Object.keys(sessionStorage).filter(k => k.startsWith('bg.')).forEach(k => sessionStorage.removeItem(k)); } catch { } };
   const settings = () => ({ lock: false, salt: '', hash: '', design: 'glass', ...load(KEY, {}) });
   /* 디자인: glass(글래스모피즘) 또는 clay(클레이). 색과 질감은 common/style.css에 있음 */
   const applyDesign = d => { document.documentElement.dataset.design = d === 'clay' ? 'clay' : 'glass'; };
@@ -35,8 +39,8 @@ const BG = (() => {
     `<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="row" style="margin-top:20px"><button class="btn sub" data-x>취소</button><button class="btn go" data-y>${esc(yes)}</button></div>`,
     (d, close) => d.querySelector('[data-y]').onclick = () => close(true));
 
-  const askPassword = why => dialog(
-    `<form><h2>비밀번호 입력</h2><p>${esc(why)}</p><label class="f" style="margin-top:14px">비밀번호<input class="in mask" id="pwAsk" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p class="err" role="alert"></p><div class="row"><button type="button" class="btn sub" data-x>취소</button><button class="btn">확인</button></div></form>`,
+  const askPassword = (why, title = '비밀번호 입력') => dialog(
+    `<form><h2>${esc(title)}</h2><p>${esc(why)}</p><label class="f" style="margin-top:14px">비밀번호<input class="in mask" id="pwAsk" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p class="err" role="alert"></p><div class="row"><button type="button" class="btn sub" data-x>취소</button><button class="btn">확인</button></div></form>`,
     (d, close) => {
       const i = d.querySelector('input');
       d.querySelector('form').onsubmit = async e => {
@@ -48,16 +52,18 @@ const BG = (() => {
 
   const locked = () => { const s = settings(); return !!(s.lock && s.hash); };
 
-  /* 하위 페이지에서 부름: 홈 버튼과 브라우저 뒤로가기를 잠금 설정에 맞춤 */
-  function guardHome(btn, home = '../index.html') {
-    let busy = false;
+  /* 하위 페이지에서 부름: 홈 버튼과 브라우저 뒤로가기를 잠금 설정에 맞춤.
+     playing()이 참이면 먼저 경고하고, 나가면 reset()으로 하던 게임을 지움 */
+  function guardHome(btn, { playing = () => false, reset = () => { } } = {}, home = '../index.html') {
+    let busy = false, out = false; const LOSE = '지금 나가면 하던 게임이 저장되지 않고 사라져요.';
     const leave = async () => {
       if (busy) return; busy = true;
-      const ok = !locked() || await askPassword('홈페이지로 나가려면 비밀번호가 필요해요.');
-      busy = false;
-      if (ok) location.replace(home);
+      const on = playing(), ok = locked() ? await askPassword((on ? LOSE + ' ' : '') + '홈페이지로 나가려면 비밀번호가 필요해요.', on ? '게임을 그만하고 나갈까요?' : undefined) : !on || await confirm('게임을 그만하고 나갈까요?', LOSE, '나가기');
+      if (!ok) { busy = false; return; }
+      out = true; try { await Promise.race([reset(), new Promise(r => setTimeout(r, 700))]); } catch { } forget(); location.replace(home);
     };
     btn.onclick = leave;
+    addEventListener('beforeunload', e => { if (!out && playing()) { e.preventDefault(); e.returnValue = ''; } });   // 새로 고침, 탭 닫기: 브라우저가 묻는 창
     history.pushState({ g: 1 }, '');
     let hash = location.hash;
     addEventListener('popstate', () => {
@@ -96,5 +102,5 @@ const BG = (() => {
       });
     if (!saved) applyDesign(settings().design);          // 취소하면 원래 디자인으로
   }
-  return { load, save, esc, rid, digest, dialog, confirm, guardHome, openSettings, applyDesign, version: VERSION };
+  return { load, save, keep, kept, forget, esc, rid, digest, dialog, confirm, guardHome, openSettings, applyDesign, version: VERSION };
 })();

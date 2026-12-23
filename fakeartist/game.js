@@ -17,12 +17,14 @@ function end(G, r) {                                        // free, lucky: 가�
   G.stage = 'result'; G.r = r; const add = (id, n) => { if (id) G.pts[id] = (G.pts[id] || 0) + n; };
   if (r === 'caught') artists(G).forEach(id => id !== G.fake && add(id, 1)); else { add(G.fake, 2); add(G.qm, 2); }
 }
+/* 출제자에게 보여 줄 분류 추천 6개. 다 돌 때까지 같은 것이 다시 안 나옴 */
+const rec = (mem, rd) => { if (mem.rec?.rd !== rd) { if (!(mem.recBag?.length >= 6)) mem.recBag = shuffle(GENRES); mem.rec = { rd, L: mem.recBag.splice(0, 6) }; } return mem.rec.L; };
 const drawn = G => G.ink.length >= artists(G).length * 2;
 const jury = G => G.players.map(p => p.id).filter(id => id !== G.fake);   // 가짜 예술가를 뺀 모두
 const tallyYN = G => { if (!VOTE.left(G.yn, jury(G)).length) end(G, VOTE.won(G.yn, jury(G)) ? 'lucky' : 'caught'); };
 playGame({
-  key: 'fakeartist', title: '가짜 예술가 뉴욕에 가다', min: 4, max: 10, demo: window.DEMO, panel: window.PANEL,
-  rules: ['출제자가 분류와 제목을 정해요. 예: 동물, 기린', '예술가들은 제목을 알지만, 한 명인 가짜 예술가는 분류만 알아요.', '한 그림을 함께 그려요. 차례마다 손을 떼지 않고 한 획만 그려요. 두 바퀴를 돌아요.', '너무 잘 그리면 가짜가 제목을 알아채고, 너무 못 그리면 내가 의심받아요!', '모두 가짜 예술가라고 생각하는 사람에게 투표해요. 동점이면 못 잡은 거예요.', '가짜가 안 들키거나, 들켜도 제목을 맞히면 가짜와 출제자가 2점씩 얻어요. 못 맞히면 다른 예술가들이 1점씩 얻어요.'],
+  key: 'fakeartist', title: '가짜 예술가 뉴욕에 가다', min: 5, max: 10, demo: window.DEMO, panel: window.PANEL,
+  rules: ['출제자가 분류와 제목을 정해요. 예: 동물, 기린', '예술가들은 제목을 알지만, 한 명인 가짜 예술가는 분류만 알아요.', '한 그림을 함께 그려요. 차례마다 손을 떼지 않고 한 획만 그려요. 두 바퀴를 돌아요.', '너무 잘 그리면 가짜가 제목을 알아채고, 너무 못 그리면 내가 의심받아요!', '가짜 예술가라고 생각하는 사람을 골라 투표해요. 동점이면 못 잡은 거예요.', '가짜가 안 들키거나, 들켜도 제목을 맞히면 가짜와 출제자가 2점씩 얻어요. 못 맞히면 다른 예술가들이 1점씩 얻어요.'],
   options: [{ key: 'auto', label: '문제 내기', values: [[0, '돌아가며 출제'], [1, '자동 출제']], def: 0 }, { key: 'goal', label: '목표 점수', values: [[3, '3점'], [5, '5점']], def: 5 }],
   start(players, cfg) { const G = { players, auto: cfg.auto, goal: cfg.goal, pts: {}, round: 0 }; deal(G); return G; },
   pending: G => G.stage === 'word' ? [G.qm] : G.stage === 'look' ? artists(G).filter(id => !G.seen.includes(id)) : G.stage === 'draw' ? [now(G)] : G.stage === 'vote' ? artists(G).filter(id => !(id in G.votes)) : G.stage === 'guess' ? [G.fake] : G.stage === 'judge' ? VOTE.left(G.yn, jury(G)) : [],
@@ -42,33 +44,39 @@ playGame({
     else if (G.stage === 'vote') { G.votes[id] = ''; if (Object.keys(G.votes).length === artists(G).length) count(G); } else if (G.stage === 'guess') end(G, 'caught'); else if (G.stage === 'judge') { G.yn[id] = null; tallyYN(G); }
   },
   view(G, id) {
-    const open = ['judge', 'result', 'over'].includes(G.stage), isF = id === G.fake, V = { k: G.round + G.stage + (G.stage === 'draw' ? G.ink.length : ''), rd: G.round, stage: G.stage, over: G.stage === 'over', isQ: id === G.qm, isF, genre: G.genre, title: G.stage === 'word' ? '' : !isF || open ? G.title : '', qm: nm(G, G.qm), ink: G.ink, n: G.ink.length, col: color(G, id), seen: G.seen.includes(id), voted: id in G.votes, A: artists(G).map(x => [x, nm(G, x), color(G, x)]), score: { label: `${G.goal}점 먼저`, each: G.players.map(p => [p.name, G.pts[p.id] || 0]) } };
+    const open = ['judge', 'result', 'over'].includes(G.stage), isF = id === G.fake, V = { mv: G.votes[id] || '', k: G.round + G.stage + (G.stage === 'draw' ? G.ink.length : ''), rd: G.round, stage: G.stage, over: G.stage === 'over', isQ: id === G.qm, isF, genre: G.genre, title: G.stage === 'word' ? '' : !isF || open ? G.title : '', qm: nm(G, G.qm), ink: G.ink, n: G.ink.length, col: color(G, id), seen: G.seen.includes(id), voted: id in G.votes, A: artists(G).map(x => [x, nm(G, x), color(G, x)]), score: { label: `${G.goal}점 먼저`, each: G.players.map(p => [p.name, G.pts[p.id] || 0]) } };
     if (G.stage === 'draw') { V.now = nm(G, now(G)); V.lap = Math.floor(G.ink.length / artists(G).length) + 1; }
     if (G.stage === 'judge') { V.canJ = id !== G.fake && !(id in G.yn); V.did = id in G.yn; V.jc = `${Object.keys(G.yn).length}/${jury(G).length}명`; }
     if (G.stage === 'result' && G.yn) V.vt = VOTE.text(G.yn);
-    if (open || G.stage === 'guess') { V.fake = nm(G, G.fake); V.guess = G.guess; V.tally = (G.tally || []).map(([a, n]) => [nm(G, a), n]); }
+    if (open || G.stage === 'guess') { V.fake = nm(G, G.fake); V.guess = G.guess; V.tally = Object.fromEntries(G.tally || []); }
     if (open) { V.r = G.r; V.end = Object.values(G.pts).some(n => n >= G.goal); const m = Math.max(...G.players.map(p => G.pts[p.id] || 0)); V.win = G.players.filter(p => (G.pts[p.id] || 0) === m).map(p => p.name); }
     return V;
   },
-  html(V, { esc }) {
-    const dot = c => `<i class="fa-dot" style="background:${esc(c)}"></i>`, legend = `<ul class="pills fa-leg">${V.A.map(([, n, c]) => `<li>${dot(c)}${esc(n)}</li>`).join('')}</ul>`;
+  html(V, { esc, mem, me }) {
+    const dot = c => `<i class="fa-dot" style="background:${esc(c)}"></i>`, legend = `<ul class="pills fa-leg">${V.A.map(([a, n, c]) => `<li>${dot(c)}${esc(n)}${V.over || V.stage === 'result' ? (V.tally[a] ? ` ${V.tally[a]}표` : '') : ''}</li>`).join('')}</ul>`;
     const info = `<div class="card surf"><h3>분류: ${esc(V.genre)}</h3><p class="big" style="font-size:30px">${V.title ? esc(V.title) : '가짜 예술가!'}</p>${V.title ? '' : '<p>제목을 모르는 사람은 나뿐이에요. 아는 척하며 그려요.</p>'}</div>`;
-    if (V.stage === 'word') return V.isQ ? `<h2>문제를 내 주세요</h2><p>나는 이번 출제자예요. 그림은 그리지 않아요.</p><form id="wf"><label class="f">분류 (모두에게 보여요)<input class="in" id="g" maxlength="12" autocomplete="off" placeholder="예: 동물"></label><label class="f">제목 (가짜 예술가만 몰라요)<input class="in" id="t" maxlength="16" autocomplete="off" placeholder="예: 기린"></label><button class="btn go wide">문제 내기</button></form>` : `<h2>${esc(V.qm)} 님이 문제를 내고 있어요</h2>`;
+    if (V.stage === 'word') return V.isQ ? `<h2>문제를 내 주세요</h2><p>나는 이번 출제자예요. 그림은 그리지 않아요.</p><form id="wf"><label class="f">분류 (모두에게 보여요)<input class="in" id="g" maxlength="12" autocomplete="off" placeholder="예: 동물"></label><div class="fa-rec"><p class="mute">분류 추천: 누르면 위 칸에 들어가요.</p><div class="fa-pick">${rec(mem, V.rd).map(x => `<button type="button" data-r="${esc(x)}">${esc(x)}</button>`).join('')}</div><button type="button" class="txt" id="more">다른 분류 추천받기</button></div><label class="f">제목 (가짜 예술가만 몰라요)<input class="in" id="t" maxlength="16" autocomplete="off" placeholder="예: 기린"></label><button class="btn go wide">문제 내기</button></form>` : `<h2>${esc(V.qm)} 님이 문제를 내고 있어요</h2>`;
     if (V.stage === 'look') return `<h2>내 역할을 확인해요</h2>${info}${V.isQ ? '<p>예술가들이 확인하고 있어요.</p>' : V.seen ? '<p>확인했어요. 모두 확인하면 시작해요.</p>' : '<button class="btn go wide" id="seen">확인했어요</button>'}`;
     if (V.stage === 'draw') return `<div class="top"><div><p class="mute">${V.lap}바퀴째 · 분류: ${esc(V.genre)}${V.title ? ` · 제목: ${esc(V.title)}` : ' · 나는 가짜 예술가'}</p><h2>${V.mine ? `${dot(V.col)}내 차례, 한 획만!` : `${esc(V.now)} 님 차례예요`}</h2></div></div><div class="two"><div class="pad" id="${V.mine ? 'pad' : 'pic'}"></div><div class="col">${V.mine ? '<div class="row"><button class="btn sub" id="undo">다시 그리기</button><button class="btn go" id="ok" disabled>이 획으로 정하기</button></div>' : ''}${legend}</div></div>`;
-    if (V.stage === 'vote') return `<h2>누가 가짜 예술가일까요?</h2><div class="two"><div class="pad" id="pic"></div><div class="col">${V.isQ ? '<p>예술가들이 투표하고 있어요.</p>' : V.voted ? '<p>투표했어요.</p>' : `<div class="row">${V.A.filter(a => a[0] !== V.meId).map(([a, n, c]) => `<button class="btn sub" data-v="${esc(a)}">${dot(c)}${esc(n)}</button>`).join('')}</div>`}${legend}</div></div>`;
+    if (V.stage === 'vote') {
+      const ask = !V.isQ && !V.voted, sel = ask ? mem.v : V.mv;
+      const names = `<div class="fa-pick">${V.A.map(([a, n, c]) => `<button data-v="${esc(a)}" aria-pressed="${sel === a}" class="${a === me ? 'mine' : ''}" ${ask && a !== me ? '' : 'disabled'}>${dot(c)}${esc(n)}${a === me ? ' (나)' : ''}</button>`).join('')}</div>`;
+      return `<h2>누가 가짜 예술가일까요?</h2><div class="two"><div class="pad" id="pic"></div><div class="col">${ask ? '<p>의심스러운 사람을 누르고 선택 완료를 눌러요.</p>' : ''}${names}${V.isQ ? '<p>예술가들이 투표하고 있어요.</p>' : V.voted ? '<p>투표했어요. 모두 고르면 결과가 나와요.</p>' : `<button class="btn go wide" id="vote" ${sel ? '' : 'disabled'}>선택 완료</button>`}</div></div>`;
+    }
     if (V.stage === 'guess') return `<h2>가짜 예술가는 ${esc(V.fake)} 님!</h2><div class="pad" id="pic"></div>${V.isF ? `<form id="gf"><label class="f">들켰어요! 제목을 맞히면 이겨요. (분류: ${esc(V.genre)})<input class="in" id="t" maxlength="16" autocomplete="off"></label><button class="btn go wide">정답 말하기</button></form>` : `<p>${esc(V.fake)} 님이 제목을 맞히고 있어요.</p>`}`;
     if (V.stage === 'judge') return `<h2>${esc(V.fake)} 님의 답: ${esc(V.guess)}</h2><p>제목은 <b>${esc(V.title)}</b>예요.</p>${V.canJ ? '<p>정답으로 인정할까요? 모두 골라야 하고, 절반이 넘어야 인정돼요.</p><div class="row"><button class="btn" id="jy">인정</button><button class="btn go" id="jn">오답</button></div>' : `<p>${V.did ? '투표했어요.' : '친구들이 투표하고 있어요.'} (${V.jc}) 모두 고르면 결과가 나와요.</p>`}<div class="pad" id="pic"></div>`;
     const t = { free: '가짜 예술가가 안 들켰어요!', lucky: '들켰지만 제목을 맞혔어요!', caught: '가짜 예술가를 잡았어요!' }[V.r];
-    return `<h2>${V.over ? `${V.win.map(esc).join(', ')} 님 승리!` : t}</h2><p>가짜 예술가는 <b>${esc(V.fake)}</b> 님, 제목은 <b>${esc(V.title)}</b>였어요. ${V.r === 'caught' ? '다른 예술가들이 1점씩 얻어요.' : `가짜 예술가${V.qm ? '와 출제자가 2점씩' : '가 2점을'} 얻어요.`}</p>${V.vt ? `<p>가짜 예술가의 답: <b>${esc(V.guess)}</b><br>${V.vt}</p>` : ''}${V.tally.length ? `<ul class="pills">${V.tally.map(([a, n]) => `<li>${esc(a)} ${n}표</li>`).join('')}</ul>` : ''}<div class="pad" id="pic"></div>${legend}${V.over ? '' : `<button class="btn go wide" id="next">${V.end ? '최종 결과 보기' : '다음 라운드'}</button>`}`;
+    return `<h2>${V.over ? `${V.win.map(esc).join(', ')} 님 승리!` : t}</h2><p>가짜 예술가는 <b>${esc(V.fake)}</b> 님, 제목은 <b>${esc(V.title)}</b>였어요. ${V.r === 'caught' ? '다른 예술가들이 1점씩 얻어요.' : `가짜 예술가${V.qm ? '와 출제자가 2점씩' : '가 2점을'} 얻어요.`}</p>${V.vt ? `<p>가짜 예술가의 답: <b>${esc(V.guess)}</b><br>${V.vt}</p>` : ''}<div class="pad" id="pic"></div>${legend}${V.over ? '' : `<button class="btn go wide" id="next">${V.end ? '최종 결과 보기' : '다음 라운드'}</button>`}`;
   },
-  wire(el, V, { send, pad, show, me }) {
-    const $ = q => el.querySelector(q), on = (q, f) => el.querySelectorAll(q).forEach(b => b.onclick = () => f(b)); el.querySelectorAll('[data-v]').forEach(b => { if (b.dataset.v === me) b.remove(); });
+  wire(el, V, { send, pad, show, mem, redraw }) {
+    if (V.stage !== 'vote') mem.v = null;
+    const $ = q => el.querySelector(q), on = (q, f) => el.querySelectorAll(q).forEach(b => b.onclick = () => f(b));
     if ($('#pic')) show($('#pic'), V.ink);
     if ($('#pad')) { const ok = $('#ok'), P = pad($('#pad'), 'f' + V.rd + '-' + V.n, { one: true, base: V.ink, color: V.col, change: L => ok.disabled = !(L[0]?.p.length > 3) }); ok.disabled = !(P.ink[0]?.p.length > 3); $('#undo').onclick = P.clear; ok.onclick = () => send({ do: 'line', n: V.n, p: slimInk(P.ink, 9000)[0].p }); }
     if ($('#wf')) $('#wf').onsubmit = e => { e.preventDefault(); send({ do: 'word', g: $('#g').value, t: $('#t').value }); };
     if ($('#gf')) $('#gf').onsubmit = e => { e.preventDefault(); send({ do: 'guess', t: $('#t').value }); };
-    on('#seen', () => send({ do: 'seen' })); on('[data-v]', b => send({ do: 'vote', who: b.dataset.v })); on('#jy', () => send({ do: 'judge', yes: true })); on('#jn', () => send({ do: 'judge', yes: false })); on('#next', () => send({ do: 'next', k: V.rd }));
+    on('#seen', () => send({ do: 'seen' })); on('[data-v]', b => { mem.v = b.dataset.v; redraw(); }); on('#vote', () => { const who = mem.v; mem.v = null; send({ do: 'vote', who }); });
+    on('[data-r]', b => { $('#g').value = b.dataset.r; $('#t').focus(); }); on('#more', () => { mem.rec = null; redraw(); }); on('#jy', () => send({ do: 'judge', yes: true })); on('#jn', () => send({ do: 'judge', yes: false })); on('#next', () => send({ do: 'next', k: V.rd }));
   },
 });
 }

@@ -28,7 +28,7 @@ function settle(G) {
 const goNext = G => { if (!G.cfg.local && G.players.some(p => !G.nx.includes(p.id))) return; if (G.used >= G.total) G.stage = 'over'; else deal(G); };
 const count = G => { if (!VOTE.left(G.yn, givers(G)).length) finish(G, VOTE.won(G.yn, givers(G)) ? 'ok' : 'no'); };
 playGame({
-  key: 'justone', title: '저스트원', min: 3, max: 8, demo: window.DEMO, panel: window.PANEL,
+  key: 'justone', ownNext: true, title: '저스트원', min: 3, max: 8, demo: window.DEMO, panel: window.PANEL,
   rules: ['한 사람이 술래가 되어 1~5번 중 숫자를 골라요. 그 번호의 단어는 술래만 못 봐요.', '나머지 사람은 서로 보지 않고 한 단어 힌트를 써요. 3명이 하면 두 개씩 써요.', '똑같은 힌트는 모두 빠져요. 단어를 그대로 쓰거나 일부를 쓴 힌트도 안 돼요.', '술래에게 보여 주기 전에 힌트를 쓴 사람들이 보드판을 모두 봐요. 같은 힌트에는 엑스가 쳐져 있어요.', '엑스가 된 보드판을 눌러 살리자고 하거나, 비슷한 말을 골라 빼자고 투표할 수 있어요. 모두 골라야 하고 절반이 넘어야 바뀌어요.', '술래는 남은 힌트를 보고 단어를 맞혀요. 맞히면 1점!', VOTE.RULE, '틀리면 다음 카드 한 장도 잃어요. 자신이 없으면 넘기는 게 좋아요.', '카드를 다 쓰면 끝나요. 모두 함께 얻은 점수를 확인해요.'],
   options: [LEVEL_OPT, { key: 'cards', label: '카드 수', values: [[5, '5장'], [8, '8장'], [13, '13장']], def: 8 }],
   start(players, cfg, old) {

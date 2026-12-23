@@ -14,9 +14,12 @@ function end(G, r) {                                        // free 안 들킴 +
   G.stage = 'result'; G.r = r; const add = (id, n) => G.pts[id] = (G.pts[id] || 0) + n;
   if (r === 'free') add(G.cham, 2); else if (r === 'lucky') add(G.cham, 1); else G.players.forEach(p => p.id !== G.cham && add(p.id, 2));
 }
+/* 그림: 꼬리를 만 카멜레온(새로 그림) */
+const LIZARD = '<svg class="ch-liz" viewBox="0 0 120 80" aria-hidden="true"><path d="M8 37C10 24 21 13 35 12C41 11 45 14 50 18C64 12 82 15 92 27C103 40 106 58 95 68C87 75 74 72 73 62C72 54 81 50 85 56C87 60 83 63 80 61C79 66 86 67 90 62C95 55 90 45 82 45C78 50 73 53 67 54L69 64H76V69H62L59 55C54 56 49 56 45 55L42 65H49V70H34L37 52C31 49 27 46 22 45C16 45 10 43 8 37Z"/><circle cx="28" cy="27" r="7.500" fill="#fff"/><circle cx="26" cy="27" r="3.200" fill="#17305f"/></svg>';
+document.body.classList.add('ch');
 playGame({
   key: 'chameleon', title: '카멜레온', min: 3, max: 8, demo: window.DEMO, panel: window.PANEL,
-  rules: ['주제 하나와 낱말 16개가 모두에게 보여요.', '카멜레온이 아닌 사람은 비밀 낱말이 무엇인지 알아요. 카멜레온만 몰라요.', '차례대로 비밀 낱말과 관련된 한 단어를 써요. 너무 쉬우면 카멜레온이 알아채요!', '모두 쓰면 누가 카멜레온인지 투표해요. 가장 많이 받은 사람이 지목돼요. 동점이면 못 잡은 거예요.', '카멜레온이 안 들키면 2점. 들켜도 비밀 낱말을 맞히면 1점. 못 맞히면 나머지 모두 2점이에요.', '먼저 목표 점수가 되면 이겨요.'],
+  rules: ['주제 하나와 낱말 16개가 모두에게 보여요.', '카멜레온이 아닌 사람은 비밀 낱말이 무엇인지 알아요. 카멜레온만 몰라요.', '차례대로 비밀 낱말과 관련된 한 단어를 써요. 너무 쉬우면 카멜레온이 알아채요!', '모두 쓰면 의심스러운 사람의 단어를 골라 투표해요. 가장 많이 받은 사람이 지목돼요. 동점이면 못 잡은 거예요.', '카멜레온이 안 들키면 2점. 들켜도 비밀 낱말을 맞히면 1점. 못 맞히면 나머지 모두 2점이에요.', '먼저 목표 점수가 되면 이겨요.'],
   options: [{ key: 'goal', label: '목표 점수', values: [[3, '3점'], [5, '5점'], [7, '7점']], def: 5 }],
   start(players, cfg) { const G = { players, goal: cfg.goal, pts: {}, round: 0, bag: [] }; deal(G); return G; },
   pending: G => G.stage === 'look' ? G.players.map(p => p.id).filter(id => !G.seen.includes(id)) : G.stage === 'clue' ? [order(G)[G.clues.length]] : G.stage === 'vote' ? G.players.map(p => p.id).filter(id => !(id in G.votes)) : G.stage === 'guess' ? [G.cham] : [],
@@ -32,26 +35,29 @@ playGame({
   },
   skip(G, id) { if (G.stage === 'look') { G.seen.push(id); if (G.seen.length === G.players.length) G.stage = 'clue'; } else if (G.stage === 'clue') { G.clues.push([id, '(넘김)']); if (G.clues.length === G.players.length) G.stage = 'vote'; } else if (G.stage === 'vote') { G.votes[id] = ''; if (Object.keys(G.votes).length === G.players.length) count(G); } else if (G.stage === 'guess') end(G, 'caught'); },
   view(G, id) {
-    const isC = id === G.cham, open = G.stage === 'result' || G.stage === 'over', V = { k: G.round + G.stage, rd: G.round, stage: G.stage, topic: G.topic, W: G.words, over: G.stage === 'over', sec: open || !isC ? G.secret : -1, isC, seen: G.seen.includes(id), clues: G.clues.map(([a, t]) => [nm(G, a), t]), now: G.stage === 'clue' ? nm(G, order(G)[G.clues.length]) : '', voted: id in G.votes, score: { label: `${G.goal}점 먼저`, each: G.players.map(p => [p.name, G.pts[p.id] || 0]) } };
-    if (G.stage === 'vote') { V.P = G.players.filter(p => p.id !== id).map(p => [p.id, p.name]); V.cnt = Object.keys(G.votes).length; V.all = G.players.length; }
-    if (G.stage === 'guess' || open) { V.cham = nm(G, G.cham); V.tally = (G.tally || []).map(([a, n]) => [nm(G, a), n]); }
+    const isC = id === G.cham, open = G.stage === 'result' || G.stage === 'over', V = { k: G.round + G.stage, rd: G.round, stage: G.stage, topic: G.topic, W: G.words, over: G.stage === 'over', sec: open || !isC ? G.secret : -1, isC, seen: G.seen.includes(id), clues: G.clues.map(([a, t]) => [nm(G, a), t, a]), now: G.stage === 'clue' ? nm(G, order(G)[G.clues.length]) : '', voted: id in G.votes, score: { label: `${G.goal}점 먼저`, each: G.players.map(p => [p.name, G.pts[p.id] || 0]) } };
+    if (G.stage === 'vote') { V.mv = G.votes[id] || ''; V.cnt = Object.keys(G.votes).length; V.all = G.players.length; }
+    if (G.stage === 'guess' || open) { V.cham = nm(G, G.cham); V.cid = G.cham; V.tally = Object.fromEntries(G.tally || []); }
     if (open) { V.r = G.r; V.guess = G.guess; V.end = Object.values(G.pts).some(n => n >= G.goal); const m = Math.max(...G.players.map(p => G.pts[p.id] || 0)); V.win = G.players.filter(p => (G.pts[p.id] || 0) === m).map(p => p.name); }
     return V;
   },
-  html(V, { esc, mem }) {
+  html(V, { esc, mem, me }) {
     const pick = V.stage === 'guess' && V.isC;
-    const grid = hide => `<div class="card surf"><h3>주제: ${esc(V.topic)}</h3><div class="ch-grid">${V.W.map((w, i) => `<button data-g="${i}" class="${!hide && V.sec === i ? 'hit' : ''} ${V.guess === i && V.sec !== i ? 'bad' : ''}" ${pick ? '' : 'disabled'}>${esc(w)}</button>`).join('')}</div></div>`;
-    const role = `<div class="card surf"><h3>${V.isC ? '나는' : '비밀 낱말'}</h3><p class="big">${V.isC ? '카멜레온!' : esc(V.W[V.sec])}</p>${V.isC ? '<p>비밀 낱말을 아는 척해요. 들키면 안 돼요!</p>' : ''}</div>`;
-    const clues = V.clues.length ? `<ul class="pills">${V.clues.map(([a, t]) => `<li><small class="mute">${esc(a)}</small> ${esc(t)}</li>`).join('')}</ul>` : '';
+    const grid = () => `<div class="ch-topic"><p class="ch-label">주제</p><h3>${esc(V.topic)}</h3><div class="ch-grid"><i></i>${['A', 'B', 'C', 'D'].map(x => `<i>${x}</i>`).join('')}${V.W.map((w, i) => `${i % 4 ? '' : `<i>${i / 4 + 1}</i>`}<button data-g="${i}" class="${(i + (i >> 2)) % 2 ? '' : 'c '}${V.sec === i ? 'hit' : ''}${V.guess === i && V.sec !== i ? 'bad' : ''}" ${pick ? '' : 'disabled'}>${esc(w)}</button>`).join('')}</div></div>`;
+    const role = V.isC ? `<div class="ch-role me"><div><small>나는</small><b>카멜레온!</b><p>비밀 낱말을 아는 척해요. 들키면 안 돼요!</p></div>${LIZARD}</div>` : `<div class="ch-role"><div><small>비밀 낱말 (${'ABCD'[V.sec % 4]}${(V.sec >> 2) + 1})</small><b>${esc(V.W[V.sec])}</b></div></div>`;
+    /* 이름과 단어를 한 줄에 하나씩. 투표할 때는 이 줄을 눌러 고름 */
+    const ask = V.stage === 'vote' && !V.voted, sel = ask ? mem.v : V.mv;
+    const clues = V.clues.length ? `<ul class="ch-list">${V.clues.map(([a, t, id]) => { const x = `<span>${esc(a)}${id === me ? ' (나)' : ''}</span><b>${esc(t)}</b>${V.tally?.[id] ? `<em>${V.tally[id]}표</em>` : ''}${V.cid === id ? LIZARD : ''}`; return `<li>${ask && id !== me ? `<button data-v="${esc(id)}" aria-pressed="${sel === id}">${x}</button>` : `<div class="${sel === id ? 'sel' : ''}">${x}</div>`}</li>`; }).join('')}</ul>` : '';
     if (V.stage === 'look') return `<h2>내 역할을 확인해요</h2><div class="two"><div class="col">${role}${V.seen ? '<p>확인했어요. 모두 확인하면 시작해요.</p>' : '<button class="btn go wide" id="seen">확인했어요</button>'}</div>${grid()}</div>`;
     if (V.stage === 'clue') return `<h2>${V.mine ? '내 차례예요' : `${esc(V.now)} 님 차례예요`}</h2>${V.mine ? `<form id="cf"><label class="f">비밀 낱말과 관련된 한 단어<input class="in" id="c" maxlength="14" autocomplete="off"></label><button class="btn go wide">힌트 내기</button></form>` : ''}<div class="two"><div class="col">${clues}${role}</div>${grid()}</div>`;
-    if (V.stage === 'vote') return `<h2>누가 카멜레온일까요?</h2><div class="two"><div class="col">${clues}${V.voted ? `<p>투표했어요. (${V.cnt}/${V.all}명)</p>` : `<div class="row">${V.P.map(([a, n]) => `<button class="btn sub" data-v="${esc(a)}">${esc(n)}</button>`).join('')}</div>`}${role}</div>${grid()}</div>`;
-    if (V.stage === 'guess') return `<h2>카멜레온은 ${esc(V.cham)} 님!</h2><p>${V.isC ? '들켰어요! 비밀 낱말을 맞히면 1점을 얻어요. 아래에서 골라요.' : `${esc(V.cham)} 님이 비밀 낱말을 맞히고 있어요.`}</p>${clues}${grid(!V.isC && false)}`;
+    if (V.stage === 'vote') return `<h2>누가 카멜레온일까요?</h2><div class="two"><div class="col">${V.voted ? '' : '<p>의심스러운 사람을 누르고 투표하기를 눌러요.</p>'}${clues}${V.voted ? `<p>투표했어요. (${V.cnt}/${V.all}명)</p>` : `<button class="btn go wide" id="vote" ${sel ? '' : 'disabled'}>투표하기</button>`}${role}</div>${grid()}</div>`;
+    if (V.stage === 'guess') return `<h2>카멜레온은 ${esc(V.cham)} 님!</h2><p>${V.isC ? '들켰어요! 비밀 낱말을 맞히면 1점을 얻어요. 아래에서 골라요.' : `${esc(V.cham)} 님이 비밀 낱말을 맞히고 있어요.`}</p><div class="two"><div class="col">${clues}</div>${grid()}</div>`;
     const t = { free: '카멜레온이 안 들켰어요! +2점', lucky: '들켰지만 낱말을 맞혔어요! +1점', caught: '카멜레온을 잡았어요! 나머지 모두 +2점' }[V.r];
-    return (V.over ? `<h2>${V.win.map(esc).join(', ')} 님 승리!</h2>` : `<h2>${t}</h2>`) + `<p>카멜레온은 <b>${esc(V.cham)}</b> 님, 비밀 낱말은 <b>${esc(V.W[V.sec])}</b>였어요.</p>${V.tally.length ? `<ul class="pills">${V.tally.map(([a, n]) => `<li>${esc(a)} ${n}표</li>`).join('')}</ul>` : ''}${clues}${grid()}${V.over ? '' : `<button class="btn go wide" id="next">${V.end ? '최종 결과 보기' : '다음 라운드'}</button>`}`;
+    return (V.over ? `<h2>${V.win.map(esc).join(', ')} 님 승리!</h2>` : `<h2>${t}</h2>`) + `<p>카멜레온은 <b>${esc(V.cham)}</b> 님, 비밀 낱말은 <b>${esc(V.W[V.sec])}</b>였어요.</p><div class="two"><div class="col">${clues}</div>${grid()}</div>${V.over ? '' : `<button class="btn go wide" id="next">${V.end ? '최종 결과 보기' : '다음 라운드'}</button>`}`;
   },
-  wire(el, V, { send }) {
-    const on = (q, f) => el.querySelectorAll(q).forEach(b => b.onclick = () => f(b)); on('#seen', () => send({ do: 'seen' })); on('[data-v]', b => send({ do: 'vote', who: b.dataset.v })); on('#next', () => send({ do: 'next', k: V.rd })); on('[data-g]', b => send({ do: 'guess', i: +b.dataset.g }));
+  wire(el, V, { send, mem, redraw }) {
+    if (V.stage !== 'vote') mem.v = null;
+    const on = (q, f) => el.querySelectorAll(q).forEach(b => b.onclick = () => f(b)); on('#seen', () => send({ do: 'seen' })); on('[data-v]', b => { mem.v = b.dataset.v; redraw(); }); on('#vote', () => { const who = mem.v; mem.v = null; send({ do: 'vote', who }); }); on('#next', () => send({ do: 'next', k: V.rd })); on('[data-g]', b => send({ do: 'guess', i: +b.dataset.g }));
     const f = el.querySelector('#cf'); if (f) f.onsubmit = e => { e.preventDefault(); send({ do: 'clue', t: el.querySelector('#c').value }); };
   },
 });
