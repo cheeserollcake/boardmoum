@@ -6,7 +6,8 @@ const MA = (() => {
   const f1 = n => +n.toFixed(1);
   /* 칸: 21번은 섬 아래쪽 모래밭, 1번부터 오른쪽으로 돌아감 */
   const spot = p => { const a = p / 21 * Math.PI * 2, k = p === 21 ? .8 : 1; return [50 + 42.5 * Math.sin(a) * k, 46 + 36.5 * Math.cos(a) * k]; };
-  const raft = i => [57.5 + (i % 4) * 10.6, 91.6 + (i >> 2) * 4.6];
+  const raft = i => [47.2 + (i % 4) * 14, 91.4 + (i >> 2) * 4.9];
+  const STEP = 5.1, stack = (cy, k, n) => Math.max(cy, 7 + (n - 1) * STEP) - k * STEP;   // 쌓인 거북이의 높이. 위쪽 칸에서 높이 쌓이면 판 밖으로 나가지 않게 내림
   const ARENA = { x: 50, y: 41, a: 21, b: 15.5 };          // 주사위가 구르는 섬 가운데 모래밭
 
   /* ---------- 판 ---------- */
@@ -22,21 +23,21 @@ const MA = (() => {
       if (R() < .25) palm.push(`<circle cx="${f1(x + 1.5)}" cy="${f1(y + 1.5)}" r=".5" fill="${R() < .5 ? '#e2476a' : '#f7c948'}"/>`);
     }
     const swim = p => { const [x, y] = spot(p), a = Math.round(-p / 21 * 360); return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${a})" opacity=".62"><path d="M4.600 0Q6.300 -1.200 6.600 0Q6.300 1.200 4.600 0" fill="#1d6a5c"/><path d="M2.600 -2.300Q4 -5.200 5 -4.200Q4.300 -2.600 3.200 -1.500ZM2.600 2.300Q4 5.200 5 4.200Q4.300 2.600 3.200 1.500ZM-3 -2Q-4.600 -4 -5 -3Q-4.600 -1.600 -3.400 -1ZM-3 2Q-4.600 4 -5 3Q-4.600 1.600 -3.400 1Z" fill="#1d6a5c"/><ellipse rx="4.500" ry="3.400" fill="#2f8a6c" stroke="#1d6a5c" stroke-width=".5"/><path d="M-1.500 -1.700H1.500L2.700 0L1.500 1.700H-1.500L-2.700 0ZM-2.700 0H-4.400M2.700 0H4.400M-1.500 -1.700L-2.300 -2.900M1.500 -1.700L2.300 -2.900M-1.500 1.700L-2.300 2.900M1.500 1.700L2.300 2.900" fill="none" stroke="#1d6a5c" stroke-width=".45"/></g>`; };
-    const num = p => { const [x, y] = spot(p), o = p === 21 ? 0 : 1; const nx = x + Math.sin(p / 21 * 6.2832) * 5.4 * o, ny = y + Math.cos(p / 21 * 6.2832) * 5.2 * o; return p === 21 ? `<circle cx="50" cy="${f1(y)}" r="3.700" fill="#fff8df" stroke="#c48a1c" stroke-width=".6"/><text x="50" y="${f1(y + 1.2)}" fill="#8a5a08">21</text>` : `<text x="${f1(Math.min(97, Math.max(3, nx)))}" y="${f1(ny + 1.2)}" fill="#fff" stroke="#0b4f86" stroke-width=".7" paint-order="stroke">${p}</text>`; };
-    const log = i => `<rect x="52" y="${88.4 + i * 2.35}" width="44" height="2.200" rx="1.100" fill="${i % 2 ? '#d9b45c' : '#c79d45'}" stroke="#7b5a1e" stroke-width=".25"/><path d="M60 ${88.5 + i * 2.35}v2M69 ${88.5 + i * 2.35}v2M80 ${88.5 + i * 2.35}v2M88 ${88.5 + i * 2.35}v2" stroke="#8f6a26" stroke-width=".35"/>`;
+    const num = p => { const [x, y] = spot(p), o = p === 21 ? 0 : 1; const nx = x + Math.sin(p / 21 * 6.2832) * 5.4 * o, ny = y + Math.cos(p / 21 * 6.2832) * 5.2 * o; return p === 21 ? `<circle cx="50" cy="${f1(y)}" r="3.700" fill="#fff8df" stroke="#c48a1c" stroke-width=".6"/><text x="50" y="${f1(y + 1.6)}" fill="#8a5a08">21</text>` : `<text x="${f1(Math.min(95.4, Math.max(4.6, nx)))}" y="${f1(ny + 1.6)}" fill="#fff" stroke="#0b4f86" stroke-width=".7" paint-order="stroke">${p}</text>`; };
+    const log = i => `<rect x="39" y="${88.4 + i * 2.35}" width="59" height="2.200" rx="1.100" fill="${i % 2 ? '#d9b45c' : '#c79d45'}" stroke="#7b5a1e" stroke-width=".25"/><path d="M49 ${88.5 + i * 2.35}v2M60 ${88.5 + i * 2.35}v2M70 ${88.5 + i * 2.35}v2M80 ${88.5 + i * 2.35}v2M88 ${88.5 + i * 2.35}v2" stroke="#8f6a26" stroke-width=".35"/>`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="s"><stop offset=".45" stop-color="#5cc3e4"/><stop offset=".78" stop-color="#2b93cf"/><stop offset="1" stop-color="#1a72b6"/></radialGradient><linearGradient id="m" x2="1" y2="1"><stop stop-color="#c9cbd0"/><stop offset="1" stop-color="#74777f"/></linearGradient></defs>
       <rect width="100" height="100" fill="url(#s)"/><g fill="none" stroke-width=".45" stroke-linecap="round">${wave.join('')}</g>
       <path d="${edge(35.5, 31.5, .07, 3)}" fill="#bfeaf2" opacity=".75"/><path d="${edge(33.5, 29.5, .07, 3)}" fill="#f5dfa0" stroke="#e3c577" stroke-width=".5"/><path d="${edge(29.5, 25.5, .1, 5)}" fill="#3a8a3a"/>
       ${bush.join('')}<path d="M56 27Q60 18 65 16.500Q69 14.500 73 19Q78 22 79 29Q74 33 69 31Q62 32 56 27Z" fill="url(#m)" stroke="#5e6169" stroke-width=".4"/><path d="M64 19L62 26M69 17.500L70 27M74 21L73 28M66 22L67 29" stroke="#5e6169" stroke-width=".5" fill="none"/><path d="M62 18.500Q61 15 65 15Q66 12.500 69 14Q73 12.500 74 16Q77 17 75 19.500Q71 21 69 19.500Q65 21 62 18.500Z" fill="#fff" opacity=".94"/>
       ${palm.join('')}<ellipse cx="${ARENA.x}" cy="${ARENA.y + .5}" rx="${ARENA.a + 1.2}" ry="${ARENA.b + 1.2}" fill="#b98f3f" opacity=".55"/><ellipse cx="${ARENA.x}" cy="${ARENA.y}" rx="${ARENA.a + .6}" ry="${ARENA.b + .6}" fill="#f3dc9c" stroke="#d6b566" stroke-width=".7"/><g fill="#dcbf78">${Array.from({ length: 60 }, () => { const a = R() * 6.2832, k = Math.sqrt(R()) * .95; return `<circle cx="${f1(50 + Math.cos(a) * ARENA.a * k)}" cy="${f1(ARENA.y + Math.sin(a) * ARENA.b * k)}" r="${f1(.15 + R() * .25)}"/>`; }).join('')}</g>
-      ${Array.from({ length: 20 }, (_, i) => swim(i + 1)).join('')}<g font-family="Pretendard Variable,Pretendard,sans-serif" font-weight="800" font-size="3.500" text-anchor="middle">${Array.from({ length: 21 }, (_, i) => num(i + 1)).join('')}</g>
-      <path d="M50 87Q47 93 51 99.500H98.500V87Z" fill="#d8f3fa" opacity=".4"/>${[0, 1, 2, 3, 4].map(log).join('')}<rect x=".6" y=".6" width="98.800" height="98.800" rx="1.500" fill="none" stroke="#0f5d99" stroke-width="1.200"/></svg>`;
+      ${Array.from({ length: 20 }, (_, i) => swim(i + 1)).join('')}<g font-family="Pretendard Variable,Pretendard,sans-serif" font-weight="800" font-size="4.500" text-anchor="middle">${Array.from({ length: 21 }, (_, i) => num(i + 1)).join('')}</g>
+      <path d="M38 87Q35 93 39 99.500H98.500V87Z" fill="#d8f3fa" opacity=".4"/>${[0, 1, 2, 3, 4].map(log).join('')}<rect x=".6" y=".6" width="98.800" height="98.800" rx="1.500" fill="none" stroke="#0f5d99" stroke-width="1.200"/></svg>`;
     return 'data:image/svg+xml,' + encodeURIComponent(svg);
   })();
 
   /* ---------- 거북이 말 (나무 조각을 옆에서 본 모양) ---------- */
   const COL = ['#d9352f', '#2a7fd4', '#2f9b45', '#c08445', '#7d43b4', '#e8639c', '#4b4e58'];
-  const turtle = (c, t = '', flip = 0) => `<svg viewBox="0 0 38 19" aria-hidden="true"><g ${flip ? 'transform="matrix(-1 0 0 1 38 0)"' : ''}><path d="M2 18Q1.500 5 15 3.500Q24 3 27.500 8.500Q29 4.500 33 5Q37 6 36.500 10Q36 13.500 30 13.500L29.500 18H22Q20 14 15 14.200Q10 14 8.500 18Z" fill="${c}" stroke="rgba(0,0,0,.5)" stroke-width="1" stroke-linejoin="round"/><path d="M4.500 11Q7 5.500 15 5.200Q21 5 24.500 7.600" fill="none" stroke="#fff" stroke-width="1.500" stroke-linecap="round" opacity=".5"/><circle cx="33.200" cy="8.300" r="1" fill="#fff"/></g><text x="${flip ? 22.5 : 15.5}" y="13.300" text-anchor="middle" font-size="7.500" font-weight="800" fill="#fff" stroke="rgba(0,0,0,.45)" stroke-width="1.200" paint-order="stroke">${t}</text></svg>`;
+  const turtle = (c, t = '', flip = 0) => `<svg viewBox="0 0 38 19" aria-hidden="true"><g ${flip ? 'transform="matrix(-1 0 0 1 38 0)"' : ''}><path d="M2 18Q1.500 5 15 3.500Q24 3 27.500 8.500Q29 4.500 33 5Q37 6 36.500 10Q36 13.500 30 13.500L29.500 18H22Q20 14 15 14.200Q10 14 8.500 18Z" fill="${c}" stroke="rgba(0,0,0,.5)" stroke-width="1" stroke-linejoin="round"/><path d="M4.500 11Q7 5.500 15 5.200Q21 5 24.500 7.600" fill="none" stroke="#fff" stroke-width="1.500" stroke-linecap="round" opacity=".5"/><circle cx="33.200" cy="8.300" r="1" fill="#fff"/></g>${t ? `<text x="${flip ? 22.8 : 15.2}" y="13.900" text-anchor="middle" font-size="${[9.5, 9.5, 9.5, 8.8, 6.9][[...t].length] || 6.9}" letter-spacing="-.4" font-weight="800" fill="#fff" stroke="#15171f" stroke-width="2" stroke-linejoin="round" paint-order="stroke">${t}</text>` : ''}</svg>`;
 
   /* ---------- 주사위: 벽과 다른 주사위에 부딪히며 구르다 멈춤. 같은 씨앗이면 모든 기기에서 똑같이 구름 ---------- */
   const SZ = 8.2, HZ = 60, mul = (A, B) => A.map(r => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
@@ -94,6 +95,6 @@ const MA = (() => {
     if (!on()) return; const w = (() => { try { return parent !== window && location.hash.startsWith('#sim-') && parent.MA || null; } catch { return null; } })(); if (w) return w.play(kind, hits);   // 화면 나누기에서는 바깥에서 한 번만
     const now = Date.now(); if (now - (last[kind] || 0) < 500) return; last[kind] = now; wake(); if (ac && ac.state !== 'closed') try { score(ac, kind, ac.currentTime + .03, hits); } catch { }
   }
-  return { board, spot, raft, turtle, COL, ARENA, SZ, all, cube, pose, RM, play, score, on, toggle: () => BG.save('bg.sound', !on()) };
+  return { board, spot, raft, STEP, stack, turtle, COL, ARENA, SZ, all, cube, pose, RM, play, score, on, toggle: () => BG.save('bg.sound', !on()) };
 })();
 window.MA = MA;

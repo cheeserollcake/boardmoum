@@ -1,11 +1,11 @@
 <!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>보드게임 모음</title><meta name="description" content="기기를 돌려 가며 함께 하는 보드게임 모음">
-<link rel="icon" href="favicon.ico?v=1223-3300" sizes="32x32">
-<link rel="icon" href="common/icons/favicon.svg?v=1223-3300" type="image/svg+xml">
-<link rel="apple-touch-icon" href="common/icons/apple-touch-icon.png?v=1223-3300">
-<link rel="manifest" href="manifest.webmanifest?v=1223-3300">
-<script src="common/app.js?v=1223-3300"></script>
-<link rel="stylesheet" href="common/style.css?v=1223-3300">
+<link rel="icon" href="favicon.ico?v=1223-3700" sizes="32x32">
+<link rel="icon" href="common/icons/favicon.svg?v=1223-3700" type="image/svg+xml">
+<link rel="apple-touch-icon" href="common/icons/apple-touch-icon.png?v=1223-3700">
+<link rel="manifest" href="manifest.webmanifest?v=1223-3700">
+<script src="common/app.js?v=1223-3700"></script>
+<link rel="stylesheet" href="common/style.css?v=1223-3700">
 <style>
 body{min-height:100dvh}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1120px;margin:auto;padding:26px 18px 18px}
@@ -30,7 +30,7 @@ main{max-width:1120px;margin:auto;padding:6px 18px 48px;display:grid;gap:26px;gr
 <header><h1>보드게임 모음</h1><button class="btn sub" id="set">설정</button></header>
 <nav id="kinds" aria-label="게임 종류"></nav>
 <main id="games"></main>
-<script src="common/art.js?v=1223-3300"></script>
+<script src="common/art.js?v=1223-3700"></script>
 <script>
 /* 새 게임은 이 목록에 한 줄, common/art.js에 그림 하나를 추가하면 버튼이 생깁니다 */
 const GAMES = [
@@ -46,7 +46,7 @@ const GAMES = [
   { name: '그랩 더 마이크', key: 'grabmic', kind: '말', n: '2~10', text: '낱말이 들어간 노래를 먼저 떠올린 사람이 마이크를 잡아요.' },
   { name: '내 마음의 주파수', key: 'wavelength', kind: '말', n: '2~10', text: '힌트 하나로 두 낱말 사이 어디쯤인지 마음을 맞춰요.' },
   { name: '부엉이의 3가지 비밀', key: 'owlsecret', kind: '말', n: '4~10', text: '세 낱말 힌트로 짝에게 비밀 낱말을 알려 줘요. 들키면 점수를 빼앗겨요.' },
-  { name: '노땡스', key: 'nothanks', kind: '카드', n: '3~7', text: '받기 싫은 카드에는 칩을 내고 넘겨요. 벌점이 적으면 이겨요.' },
+  { name: '노땡스', key: 'nothanks', kind: '카드', n: '3~7', text: '받기 싫은 카드에는 코인을 내고 넘겨요. 벌점이 적으면 이겨요.' },
   { name: '플립7', key: 'flip7', kind: '카드', n: '3~10', text: '같은 숫자가 나오기 전에 멈춰요. 한 장 더? 그만?' },
   { name: '퍼레이드', key: 'parade', kind: '카드', n: '2~6', text: '행렬에 카드를 붙이면서 되도록 적게 가져와요.' },
   { name: '포세일', key: 'forsale', kind: '카드', n: '3~6', text: '집을 싸게 사서 비싸게 팔아 가장 부자가 돼요.' },
@@ -69,7 +69,7 @@ const GAMES = [
   { name: '히트&amp;아웃', key: 'hitout', kind: '속임수', n: '2', text: '투수가 숨긴 공을 타자가 찾아요. 둘이 하는 야구 심리전이에요.' },
   { name: '노터치크라켄', key: 'nokraken', kind: '속임수', n: '4~8', text: '탐험대는 보물을, 해골단은 크라켄을! 누구 말을 믿을까요?' },
   { name: '사보타지', key: 'saboteur', kind: '속임수', n: '3~10', text: '금까지 굴을 이어요. 그런데 우리 중에 방해꾼이 있어요.' },
-  { name: '별빛 쪽지', key: 'starletter', kind: '속임수', n: '2~4', text: '카드 두 장 중 한 장을 쓰며 마지막까지 남아요.' },
+  { name: '러브레터', key: 'starletter', kind: '속임수', n: '2~5', text: '카드 두 장 중 한 장을 내며 공주에게 편지를 전해요.' },
   { name: '학교판 클루', key: 'schoolclue', kind: '속임수', n: '3~6', text: '누가, 무엇을, 학교 어디에 숨겼을까요? 단서를 모아 추리해요.' },
   { name: '하나비', key: 'hanabi', kind: '협력', n: '2~5', text: '내 카드만 안 보여요! 서로 힌트를 주며 불꽃놀이를 완성해요.' },
   { name: '더마인드', key: 'themind', kind: '협력', n: '2~6', text: '말없이 눈치로 작은 숫자부터 차례대로 내요.' },
