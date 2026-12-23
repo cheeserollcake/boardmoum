@@ -18,6 +18,7 @@ function end(G, r) {                                        // free 안 들킴 +
 const LIZARD = '<svg class="ch-liz" viewBox="0 0 120 80" aria-hidden="true"><path d="M8 37C10 24 21 13 35 12C41 11 45 14 50 18C64 12 82 15 92 27C103 40 106 58 95 68C87 75 74 72 73 62C72 54 81 50 85 56C87 60 83 63 80 61C79 66 86 67 90 62C95 55 90 45 82 45C78 50 73 53 67 54L69 64H76V69H62L59 55C54 56 49 56 45 55L42 65H49V70H34L37 52C31 49 27 46 22 45C16 45 10 43 8 37Z"/><circle cx="28" cy="27" r="7.500" fill="#fff"/><circle cx="26" cy="27" r="3.200" fill="#17305f"/></svg>';
 document.body.classList.add('ch');
 playGame({
+  lib: { order },
   key: 'chameleon', title: '카멜레온', min: 3, max: 8, demo: window.DEMO, panel: window.PANEL,
   rules: ['주제 하나와 낱말 16개가 모두에게 보여요.', '카멜레온이 아닌 사람은 비밀 낱말이 무엇인지 알아요. 카멜레온만 몰라요.', '차례대로 비밀 낱말과 관련된 한 단어를 써요. 너무 쉬우면 카멜레온이 알아채요!', '모두 쓰면 의심스러운 사람의 단어를 골라 투표해요. 가장 많이 받은 사람이 지목돼요. 동점이면 못 잡은 거예요.', '카멜레온이 안 들키면 2점. 들켜도 비밀 낱말을 맞히면 1점. 못 맞히면 나머지 모두 2점이에요.', '먼저 목표 점수가 되면 이겨요.'],
   options: [{ key: 'goal', label: '목표 점수', values: [[3, '3점'], [5, '5점'], [7, '7점']], def: 5 }],

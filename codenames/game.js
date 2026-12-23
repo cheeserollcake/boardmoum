@@ -32,6 +32,7 @@ function reveal(V) {                                       // 연 카드를 크�
   e.querySelectorAll('b').forEach(b => b.textContent = word); document.body.append(e); const bye = () => { clearTimeout(hideT); e.classList.add('bye'); setTimeout(() => e.remove(), 260); }; e.onclick = bye; hideT = setTimeout(bye, kind === 'x' ? 4600 : 3000); setTimeout(() => CN.play(kind), 380);
 }
 playGame({
+  lib: { team, plan, okTeams, other },
   key: 'codenames', title: '코드네임', min: 4, max: 12, demo: window.DEMO, panel: window.PANEL,
   rules: ['분홍 팀과 하늘 팀으로 나누고, 팀마다 팀장을 한 명 정해요.', '팀장만 어떤 단어가 우리 팀 것인지 볼 수 있어요.', '팀장은 한 단어와 숫자로 힌트를 줘요. 예: “바다, 2”는 바다와 관련된 우리 팀 단어가 2개라는 뜻이에요.', '팀원은 단어를 눌러 의견을 표시해요. 한 번 누르면 연두색(후보), 두 번은 우리 팀 색(선택), 세 번은 회색(제외), 네 번은 표시 지우기예요. 표시는 팀장과 팀원 모두에게 바로 보여요.', '상대 팀이 후보로 표시한 단어는 노란 테두리로 보여요.', '선택한 단어를 열어서 맞히면 계속 고를 수 있고, 힌트 숫자보다 하나 더 고를 수 있어요.', '상대 팀 단어나 행인을 고르면 차례가 끝나요. 암살자를 고르면 바로 져요!', '우리 팀 단어를 먼저 모두 찾으면 이겨요.'],
   options: [LEVEL_OPT, { key: 'sec', label: '한 차례 시간', values: [[0, '없음'], [60, '60초'], [90, '90초'], [120, '120초']], def: 0 }],

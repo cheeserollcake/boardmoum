@@ -17,6 +17,7 @@ function resolve(G) {
   if (a.k === 'ex') { G.keep = d.h.length; d.h.push(...G.deck.splice(-2)); G.stage = 'ex'; return; } turn(G);
 }
 kit({
+  lib: { A, others },
   key: 'coup', title: '레지스탕스 쿠', min: 2, max: 6, logs: 4,
   rules: ['5가지 인물 카드가 3장씩 있어요. 두 장씩 몰래 받고 동전 2개로 시작해요.', '차례가 되면 행동 하나를 골라요. 인물이 필요한 행동은 그 카드가 없어도 가진 척할 수 있어요!', '다른 사람은 "의심!"할 수 있어요. 정말 있었다면 의심한 사람이, 없었다면 속인 사람이 카드 한 장을 잃어요.', '원조는 공작이, 훔치기는 사령관이나 대사가, 공격은 귀부인이 막아요. 막는 것도 속일 수 있고 의심받을 수 있어요.', '동전 7개를 내면 쿠! 막을 수 없어요. 동전이 10개 이상이면 꼭 쿠를 해야 해요.', '카드를 모두 잃으면 탈락이에요. 마지막까지 남은 사람이 이겨요.'],
   setup(G) { G.deck = shuffle(K.times(15, i => i % 5)); G.D.forEach(d => { d.h = G.deck.splice(0, 2); d.up = []; d.c = 2; }); G.stage = 'act'; },

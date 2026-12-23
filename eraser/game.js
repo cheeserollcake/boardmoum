@@ -14,6 +14,7 @@ const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, ICO =
 }, PEN = '<svg class="pen" viewBox="0 0 70 26" aria-hidden="true"><g transform="rotate(-14 20 13)"><rect x="20" y="8" width="46" height="9" rx="3" fill="#f7f7fa" stroke="#9aa0ad"/><rect x="2" y="4.500" width="21" height="16" rx="3" fill="#23242c"/><rect x="0" y="6.500" width="5" height="12" rx="1.500" fill="#4b4d59"/></g></svg>';
 document.body.classList.add('er');
 kit({
+  lib: { own },
   key: 'eraser', title: '이레이저', min: 3, max: 8,
   rules: ['모두 낱말 카드에서 정답 하나를 고르고, 사람 수만큼 힌트를 써요. 정답에 들어 있는 말은 쓸 수 없어요.', '다 쓰면 판을 다음 사람에게 한꺼번에 넘겨요.', '받은 판의 힌트를 보고 답을 몰래 적은 뒤, 힌트를 하나 지우고 다시 넘겨요. 지우지 않으면 넘길 수 없어요. 뒤로 갈수록 힌트가 줄어들어요!', '어떤 힌트를 지울지가 작전이에요. 쉬운 힌트를 지우면 다음 사람이 어려워져요.', '판이 한 바퀴 돌면 정답을 공개해요. 글자가 다른 답은 답을 쓴 사람을 뺀 모두가 투표해요. 절반이 넘게 인정해야 정답이고, 동점이면 인정되지 않아요.', '맞힌 사람은 1점, 문제를 낸 사람은 맞힌 사람 한 명당 1점이에요.'],
   options: [{ key: 'rounds', label: '라운드', values: [[1, '1번'], [2, '2번'], [3, '3번'], [5, '5번']], def: 2 }, { key: 'cat', label: '갈래', values: [[1, '보여 주기'], [0, '숨기기 (어려움)']], def: 1 }],

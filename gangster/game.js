@@ -12,6 +12,7 @@ function rank(cs) {                                        // 7장 중 가장 �
 const cmp = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0); return 0; };
 const deal = G => { const d = shuffle(K.times(52, i => [2 + i % 13, i / 13 | 0])); G.D.forEach(x => { x.h = d.splice(0, 2); x.ch = [0, 0, 0, 0]; x.ok = false; }); G.pub = d.splice(0, 5); G.r = 0; G.stage = 'take'; };
 kit({
+  lib: { rank, cmp },
   key: 'gangster', title: '갱스터', min: 3, max: 6, quiet: true,
   rules: ['모두 한 팀이에요. 내 카드 2장과 가운데 카드로 만든 조합이 우리 중 몇 번째로 센지 맞혀요.', '카드 이야기는 할 수 없어요! 오직 숫자 칩을 가져가는 것으로만 알려 줘요. 큰 숫자일수록 세다는 뜻이에요.', '네 번에 걸쳐 하얀·노란·주황·빨간 칩을 하나씩 가져가요. 가운데 카드는 0장 → 3장 → 4장 → 5장으로 늘어나요.', '가운데 칩을 가져가도 되고, 다른 사람의 칩을 빼앗아도 돼요. 모두 칩을 하나씩 갖고 "좋아요"를 누르면 다음으로 넘어가요.', '마지막 빨간 칩의 순서가 실제 카드 세기 순서와 같으면 작전 성공! 세기가 같으면 순서가 바뀌어도 괜찮아요.', '세 번 성공하면 이기고, 세 번 실패하면 져요.', '약한 것부터: ' + HN.join(' < ')],
   setup(G) { G.win = G.lose = 0; deal(G); }, next(G) { if (G.win === 3) return K.win(G, '작전 대성공! 모두 이겼어요'); if (G.lose === 3) return K.win(G, '세 번 실패했어요. 다시 도전해요!'); G.rd++; deal(G); },

@@ -23,6 +23,7 @@ const drawn = G => G.ink.length >= artists(G).length * 2;
 const jury = G => G.players.map(p => p.id).filter(id => id !== G.fake);   // 가짜 예술가를 뺀 모두
 const tallyYN = G => { if (!VOTE.left(G.yn, jury(G)).length) end(G, VOTE.won(G.yn, jury(G)) ? 'lucky' : 'caught'); };
 playGame({
+  lib: { artists, now, TITLES },
   key: 'fakeartist', title: '가짜 예술가 뉴욕에 가다', min: 5, max: 10, demo: window.DEMO, panel: window.PANEL,
   rules: ['출제자가 분류와 제목을 정해요. 예: 동물, 기린', '예술가들은 제목을 알지만, 한 명인 가짜 예술가는 분류만 알아요.', '한 그림을 함께 그려요. 차례마다 손을 떼지 않고 한 획만 그려요. 두 바퀴를 돌아요.', '너무 잘 그리면 가짜가 제목을 알아채고, 너무 못 그리면 내가 의심받아요!', '가짜 예술가라고 생각하는 사람을 골라 투표해요. 동점이면 못 잡은 거예요.', '가짜가 안 들키거나, 들켜도 제목을 맞히면 가짜와 출제자가 2점씩 얻어요. 못 맞히면 다른 예술가들이 1점씩 얻어요.'],
   options: [{ key: 'auto', label: '문제 내기', values: [[0, '돌아가며 출제'], [1, '자동 출제']], def: 0 }, { key: 'goal', label: '목표 점수', values: [[3, '3점'], [5, '5점']], def: 5 }],

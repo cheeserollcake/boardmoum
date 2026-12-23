@@ -79,7 +79,7 @@ function playGame(game) {
     S.order = S.players.map(p => ({ ...p })); S.phase = 'play'; S.cur = null; S.covered = false; S.pads = {}; S.notes = {}; S.nx = null;
     S.G = game.start(S.order, { ...S.cfg, local: !!S.local }, S.G); changed();
   }
-  const toLobby = () => { S.phase = 'lobby'; changed(); };
+  const toLobby = () => { if (S.vs) { const n = S.players.length, cfg = S.cfg; S = hostState({ setup: true, cfg }); crew(n); status(0); persist(); last = ''; return draw(); } S.phase = 'lobby'; changed(); };
   function onMsg(m) {
     if (!S) return;
     if (S.host) {
@@ -106,7 +106,32 @@ function playGame(game) {
     if (S.host) { if (doAct(as || (S.local ? S.cur : me.id), a)) changed(); }
     else { S.seq = (S.seq || 0) + 1; S.q.push({ n: Date.now() * 10 + S.seq % 10, a }); persist(); hello(); }
   }
-  function status(n) { links = n; $('#net').textContent = S?.local ? '' : S?.setup ? '연습 모드' : S ? (n ? '연결됨' : '연결 중…') : ''; $('#out').hidden = !S; }
+  function status(n) { links = n; if (S?.vs) return vsBar(); $('#net').textContent = S?.local ? '' : S?.setup ? '연습 모드' : S ? (n ? '연결됨' : '연결 중…') : ''; $('#out').hidden = !S; }
+  /* ---------- 컴퓨터와 하기 ---------- 나는 방장이고 나머지는 이 기기가 대신 함 */
+  let fast = BG.load('bg.fast', false), think = {}, seenN = -1;
+  function versus() {
+    const players = S.players.map((p, i) => ({ id: i ? 'com' + i : me.id, name: p.name })), cfg = S.cfg; S = hostState({ vs: true, players, cfg, bm: {} }); think = {}; seenN = -1; paused = false; last = ''; status(0); start();
+  }
+  function vsBar() {
+    $('#out').hidden = false; $('#net').innerHTML = `<button class="txt" id="vsp" aria-pressed="${paused}">${paused ? '계속' : '멈춤'}</button> <button class="txt" id="vsf" aria-pressed="${fast}">${fast ? '천천히' : '빠르게'}</button>`;
+    $('#vsp').onclick = () => { paused = !paused; vsBar(); }; $('#vsf').onclick = () => { fast = !fast; BG.save('bg.fast', fast); think = {}; vsBar(); };
+  }
+  function botAct(id, i, brain) {
+    const M = S.bm[id] ||= {}; let a = null, r = false; try { a = brain.act(S.G, i, M, { id, g: game, ids: S.order.map(p => p.id) }); } catch (e) { console.error('bot', game.key, e); a = undefined; }
+    if (a === null) return false; if (a) { try { r = game.act(S.G, id, a); } catch (e) { console.error(e); r = false; } }
+    if (r === true) return true; if (window.BOTLOG) window.BOTLOG(game.key, S.G.stage, JSON.stringify(a), r); if (brain.live) return false; game.skip(S.G, id); return true;   // 잘못된 행동이면 아무거나 골라 멈추지 않게 함
+  }
+  function bots() {
+    if (!S?.vs || S.phase !== 'play' || paused || busy) return; const brain = window.BOT?.[game.key], now = Date.now(), k = fast ? .35 : 1; if (!brain) return;
+    if (resting()) { const L = pend().filter(id => id !== me.id); if (L.length && !think.rest) think.rest = now + 700 * k; else if (L.length && now > think.rest) { think = {}; L.forEach(id => ready(id)); changed(); } return; } delete think.rest;
+    if (seenN !== S.n) { seenN = S.n; if (brain.see) S.order.forEach((p, i) => p.id !== me.id && brain.see(S.G, i, S.bm[p.id] ||= {})); }
+    const L = (brain.live?.(S.G) ? S.order.map(p => p.id) : pend()).filter(id => id !== me.id); for (const id in think) if (!L.includes(id)) delete think[id];
+    for (const id of shuffle(L)) {
+      const i = S.order.findIndex(p => p.id === id); if (!(id in think)) think[id] = now + (brain.delay ? brain.delay(S.G, i) : 900 + Math.random() * 900) * k;
+      else if (now >= think[id]) { delete think[id]; if (botAct(id, i, brain)) return changed(); think[id] = now + 450 * k; }
+    }
+  }
+  setInterval(bots, 150);
   async function connect() {
     const code = S.code; net?.close(); net = null; status(0);
     const n = await openNet(code, onMsg, k => { status(k); if (k) S?.host ? push() : S && hello(); }, game.key);
@@ -132,7 +157,7 @@ function playGame(game) {
   const optBox = cfg => (game.options || []).map(o => `<div><b>${esc(o.label)}</b><div class="seg">${o.values.map(([v, t]) => `<button type="button" data-o="${o.key}" data-v="${esc(v)}" aria-pressed="${cfg[o.key] === v}">${esc(t)}</button>`).join('')}</div></div>`).join('');
   const wireOpt = () => app.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const o = game.options.find(x => x.key === b.dataset.o); S.cfg[o.key] = o.values.find(x => String(x[0]) === b.dataset.v)[0]; if (!SIM) BG.save(KEY + '.cfg', S.cfg); S.local || S.setup ? (persist(), last = '', draw()) : changed(); });
   function menu(msg = '') {
-    if (game.demo) { S = hostState({ setup: true }); crew(START); status(0); return draw(); }
+    if (game.demo) { S = hostState({ setup: true, solo: BG.load('bg.solo', false) }); crew(START); status(0); return draw(); }
     const pre = cleanCode(decodeURIComponent(location.hash.slice(1)));
     app.innerHTML = `<form class="box" id="f"><h2>${pre ? '방에 들어가기' : esc(game.title)}</h2><p class="err" role="alert">${esc(msg)}</p>
       <label class="f" style="margin:0">이름<input class="in" id="name" maxlength="8" autocomplete="off" value="${esc(me.name)}"></label>
@@ -145,23 +170,25 @@ function playGame(game) {
     if (!pre) {
       $('#mk').onclick = () => named() && create();
       if ($('#one')) $('#one').onclick = () => { setName($('#name').value); S = hostState({ local: true }); crew(START); status(0); persist(); draw(); };
-      $('#solo').onclick = () => { setName($('#name').value); S = hostState({ setup: true }); crew(START); status(0); draw(); };
+      $('#solo').onclick = () => { setName($('#name').value); S = hostState({ setup: true, solo: BG.load('bg.solo', false) }); crew(START); status(0); draw(); };
     }
     $('#f').onsubmit = e => { e.preventDefault(); if (!named()) return; const c = cleanCode($('#code').value); c.length === 6 ? join(c) : err('방 코드 6자리를 써 주세요.'); };
   }
   const crew = n => { const old = S.players, nm = (me.name && me.name !== '나' ? me.name : '민준'); S.players = Array.from({ length: n }, (_, i) => old[i] && i < old.length && old[i].id.startsWith('p') ? old[i] : { id: 'p' + i, name: i ? FRIENDS.filter(f => f !== nm)[i - 1] : nm }); };
   function setupScreen() {                        // 태블릿 한 대로 하기, 혼자 연습하기의 시작 전 화면
     const n = S.players.length, top = app.scrollTop, cnt = []; for (let i = game.min; i <= Math.min(game.max, 10); i++) cnt.push(i);
-    app.innerHTML = `<div class="box"><div><h2>${S.local ? '태블릿 한 대로 하기' : '혼자 연습하기'}</h2><p class="mute">${S.local ? '차례가 된 사람에게 태블릿을 넘기며 해요. 시간제한은 없어요.' : `태블릿 ${n}대를 한 화면에 나눠 놓고 모두 직접 조작해요. 실제 게임과 똑같이 움직여요.`}</p></div>
+    app.innerHTML = `<div class="box"><div><h2>${S.local ? '태블릿 한 대로 하기' : '혼자 연습하기'}</h2><p class="mute">${S.local ? '차례가 된 사람에게 태블릿을 넘기며 해요. 시간제한은 없어요.' : S.solo ? `태블릿 ${n}대를 한 화면에 나눠 놓고 모두 직접 조작해요. 실제 게임과 똑같이 움직여요.` : `나는 한 사람만 맡고, 나머지 ${n - 1}명은 컴퓨터가 규칙에 맞게 알아서 해요.`}</p></div>
+      ${S.local ? '' : `<div><b>연습 방식</b><div class="seg"><button type="button" data-vs="1" aria-pressed="${!S.solo}">컴퓨터와 하기</button><button type="button" data-vs="0" aria-pressed="${!!S.solo}">모두 내가 하기</button></div></div>`}
       ${game.demo ? `<div><b>디자인</b><div class="seg"><button data-ds="glass" aria-pressed="${document.documentElement.dataset.design !== 'clay'}">글래스모피즘</button><button data-ds="clay" aria-pressed="${document.documentElement.dataset.design === 'clay'}">클레이</button></div></div>` : ''}
       <div><b>인원</b><div class="seg" style="flex-wrap:wrap">${cnt.map(x => `<button type="button" style="flex:1 0 44px" data-n="${x}" aria-pressed="${x === n}">${x}명</button>`).join('')}</div></div>
       ${S.local ? `<div><b>이름</b><div class="names" style="margin-top:8px">${S.players.map((p, i) => `<input class="in" id="nm${i}" maxlength="8" autocomplete="off" aria-label="${i + 1}번 이름" value="${esc(p.name)}">`).join('')}</div></div>` : ''}
       ${optBox(S.cfg)}<button class="btn go wide" id="go">${S.local ? '게임 시작' : '연습 시작'}</button>${rulesBox()}</div>`;
     app.scrollTop = top; wireOpt();
     app.querySelectorAll('[data-ds]').forEach(b => b.onclick = () => { BG.applyDesign(b.dataset.ds); BG.save('bg.settings', { design: b.dataset.ds }); last = ''; draw(); });
+    app.querySelectorAll('[data-vs]').forEach(b => b.onclick = () => { S.solo = b.dataset.vs === '0'; BG.save('bg.solo', S.solo); last = ''; persist(); draw(); });
     app.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { crew(+b.dataset.n); last = ''; persist(); draw(); });
     S.players.forEach((p, i) => { const x = $('#nm' + i); if (x) x.onchange = () => { p.name = cut(x.value, 8) || (i + 1) + '번'; persist(); }; });
-    $('#go').onclick = () => { S.players.forEach((p, i) => { const x = $('#nm' + i); if (x) p.name = cut(x.value, 8) || (i + 1) + '번'; }); S.local ? start() : split(); };
+    $('#go').onclick = () => { S.players.forEach((p, i) => { const x = $('#nm' + i); if (x) p.name = cut(x.value, 8) || (i + 1) + '번'; }); S.local ? start() : S.solo ? split() : versus(); };
   }
   function lobby(room) {
     const P = room.players, n = P.length, host = S.host, top = app.scrollTop; let qr = '';
@@ -226,7 +253,7 @@ function playGame(game) {
     const kept = {}, same = app.dataset.k === who + '|' + (V.k ?? ''); if (same) app.querySelectorAll('input[id],textarea[id]').forEach(i => kept[i.id] = i.value);
     const foc = document.activeElement?.id, top = same ? app.scrollTop : 0; last = sig; app.dataset.k = who + '|' + (V.k ?? '');
     const others = V.quiet && !V.nxAll ? [] : V.wait.filter(x => !(V.mine && V.wait.length === 1));
-    app.innerHTML = `<div class="g">${game.html(V, api)}${V.over ? overHtml() : others.length && !S.local ? `<div class="wait"><span>기다리는 사람: ${others.map(esc).join(', ')}</span>${S.host ? '<button class="txt" id="skip">응답이 없으면 건너뛰기</button>' : ''}</div>` : ''}</div>`;
+    app.innerHTML = `<div class="g">${game.html(V, api)}${V.over ? overHtml() : others.length && !S.local ? `<div class="wait"><span>기다리는 사람: ${others.map(esc).join(', ')}</span>${S.host && !S.vs ? '<button class="txt" id="skip">응답이 없으면 건너뛰기</button>' : ''}</div>` : ''}</div>`;
     for (const id in kept) { const i = document.getElementById(id); if (i && !i.value) i.value = kept[id]; }
     game.wire?.(app, V, api);
     if (V.nxAll) { const b = $(`#next, [data-a*='"do":"next"']`), [did, k, n] = V.nxAll; if (b) { b.disabled = did; b.textContent = `${did ? '눌렀어요' : b.textContent} (${k}/${n}명)`; b.insertAdjacentHTML('afterend', '<p class="mute">모두 눌러야 넘어가요.</p>'); } }
@@ -235,7 +262,7 @@ function playGame(game) {
     if ($('#skip')) $('#skip').onclick = async () => { const rest = resting(), rn = S.nx?.a ? JSON.stringify(S.nx.a) : '', P = pend().filter(id => id !== me.id); if (P.length && await BG.confirm('건너뛸까요?', `${names(P).join(', ')} 님의 차례를 넘겨요.`, '건너뛰기')) { if (rest !== resting() || rest && rn && S.nx?.a && rn !== JSON.stringify(S.nx.a)) return; P.forEach(id => { if (rest) resting() && ready(id); else if (game.pending(S.G).includes(id)) game.skip(S.G, id); }); changed(); } };
     clock();
   }
-  const overHtml = () => S.host ? `<button class="btn go wide" id="again">한 판 더</button><button class="btn sub wide" id="lob">${S.local ? '설정으로' : '대기실로 (순서·설정 바꾸기)'}</button>` : '<p class="mute">방장이 다음 판을 시작하면 자동으로 넘어가요.</p>';
+  const overHtml = () => S.host ? `<button class="btn go wide" id="again">한 판 더</button><button class="btn sub wide" id="lob">${S.local || S.vs ? '설정으로' : '대기실로 (순서·설정 바꾸기)'}</button>` : '<p class="mute">방장이 다음 판을 시작하면 자동으로 넘어가요.</p>';
   function clock() {                              // 시간 표시: 화면 안의 [data-clock]
     const e = $('[data-clock]'); if (e) { const s = until ? Math.ceil(Math.max(0, until - Date.now()) / 1000) : null; e.textContent = s == null ? '' : s; e.classList.toggle('hot', s != null && s <= 5); }
   }
@@ -300,6 +327,6 @@ function playGame(game) {
   if (!game.demo) BG.guardHome($('#home'), { playing: () => !!S && (!S.setup || !!split.stop), reset: async () => { const s = S, n = net; S = null; persist(); if (n && s) { await n.send(s.host ? { t: 'end' } : { t: 'bye', id: me.id }); await new Promise(r => setTimeout(r, 250)); } } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S && net) S.host ? push() : hello(); });
   const old = BG.kept(KEY), want = cleanCode(decodeURIComponent(location.hash.slice(1)));
-  if (!game.demo && old && (old.local || old.code) && Date.now() - old.at < 6 * 3600e3 && (!want || want === old.code)) { S = old; if (!S.host) S.q ||= []; S.local ? status(0) : connect(); draw(); } else menu();
+  if (!game.demo && old && (old.local || old.vs || old.code) && Date.now() - old.at < 6 * 3600e3 && (!want || want === old.code)) { S = old; if (!S.host) S.q ||= []; S.local || S.vs ? status(0) : connect(); draw(); } else menu();
   addEventListener('hashchange', () => { if (!S) menu(); else if (cleanCode(location.hash.slice(1)) !== S.code) location.reload(); });
 }

@@ -7,6 +7,7 @@ const legal = (G, i) => { const h = G.D[i].h; if (!G.tr.length) return h; const 
 const canSay = (h, x) => { const s = h.filter(y => col(y) === col(x)); return x < 40 && (x === s[0] || x === s.at(-1)); };
 const over = (G, ok) => { G.ok = ok; if (ok) G.win++; G.stage = 'end'; };
 kit({
+  lib: { legal, canSay, col, num },
   key: 'spacecrew', title: '스페이스크루', min: 3, max: 5,
   rules: ['모두 한 팀이에요. 4가지 색 1~9 카드와 로켓 1~4 카드를 나눠 가져요. 로켓 4를 가진 사람이 선장이에요.', '선장부터 차례대로 임무 카드를 하나씩 맡아요. 맡은 카드는 반드시 내가 따야 해요!', '한 사람이 카드를 내면 모두 같은 색을 내야 해요. 그 색이 없으면 아무거나 내요.', '처음 낸 색에서 가장 큰 숫자를 낸 사람이 모두 가져가고 다음을 시작해요. 로켓은 언제나 이겨요.', '카드 이야기는 할 수 없어요. 대신 한 임무에 한 번, 내 카드 하나를 보여 주며 그 색에서 가장 크다·가장 작다·하나뿐이다를 알릴 수 있어요.', '맡은 카드를 다른 사람이 따면 임무 실패! 모두 제대로 따면 성공이고, 다음에는 임무 카드가 하나 늘어나요.'],
   options: [{ key: 'lv', label: '시작 임무 카드', values: [[1, '1장'], [2, '2장'], [3, '3장'], [5, '5장']], def: 1 }, { key: 'cnt', label: '비행 횟수', values: [[3, '3번'], [5, '5번'], [8, '8번']], def: 5 }],

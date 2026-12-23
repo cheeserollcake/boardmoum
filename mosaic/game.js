@@ -46,12 +46,12 @@ const wireLevel = r => app.querySelectorAll('[data-lv]').forEach(b => b.onclick 
 function startRound() {
   const r = S.room, used = [];
   r.round++; r.phase = 'play'; r.results = {}; r.ready = []; r.nx = []; r.turn = null; r.over = r.force = false; S.inks = {}; S.ballots = {}; S.act = null; clearTimeout(botT); r.order = r.players.map(p => ({ ...p })); r.deal = {};
-  const lv = levelOf(r), words = S.practice === 'friends' ? Object.keys(SAMPLES) : WORDS[lv]; r.level = lv;
+  const lv = levelOf(r), words = S.practice === 'friends' ? WORDS[lv].filter(w => window.W.get(answersOf(w)[0])?.e) : WORDS[lv]; r.level = lv;
   for (const p of S.practice === 'all' ? r.order.slice(0, 1) : r.order) {
-    const w = draw('w' + (S.practice === 'friends' ? 'f' : lv), words, used); used.push(w);
+    const w = draw('w' + (S.practice === 'friends' ? 'f' : '') + lv, words, used); used.push(w);
     r.deal[p.id] = { w, type: draw('l', Object.keys(LAYOUTS), []), pieces: shuffle([0, 1, 2, 3, 4, 5]) };
   }
-  S.near = 'bot' + Math.floor(Math.random() * (r.order.length - 1));   // 연습: 비슷한 답을 쓸 가상 친구
+  S.near = 'bot' + Math.floor(Math.random() * (r.order.length - 1));   // 연습: 비슷한 답을 쓸 컴퓨터
   changed();
 }
 
@@ -134,12 +134,14 @@ function send(a, as) {                          // 화면에서 누른 것
   if (S.host) { if (act(as || me.id, a)) changed(); } else { S.act = a; persist(); hello(); render(); }
 }
 let botT = null;
-function tend() {                               // 연습: 가상 친구의 답과 투표
+/* 컴퓨터가 그린 그림: 미리 그려 둔 것이 있으면 그것을, 없으면 그림 글자의 윤곽을 따라 그림(4000x3000) */
+const PICS = {}, comPic = w => { const k = answersOf(w)[0]; return PICS[k] ||= SAMPLES[k] || INK.of(k).map(s => ({ w: 48, e: 0, p: s.p.map(v => v * 4) })); };
+function tend() {                               // 연습: 컴퓨터의 답과 투표
   clearTimeout(botT); const r = S?.room, t = r?.turn; if (S?.practice !== 'friends' || !t || t.stage === 'result') return;
   const mineTurn = t.gid === me.id, key = t.key, st = t.stage; if (mineTurn && st !== 'vote') return;
   botT = setTimeout(() => {
     if (S?.room !== r || r.turn !== t || t.stage !== st) return; const w = r.deal[t.id].w;
-    if (st === 'guess') act(t.id, { key, do: 'answer', guess: t.gid === S.near ? NEAR[w] : Math.random() < .8 ? w : Object.keys(SAMPLES).find(x => x !== w) });
+    if (st === 'guess') act(t.id, { key, do: 'answer', guess: t.gid === S.near ? NEAR[answersOf(w)[0]] || '작은 ' + answersOf(w)[0] : Math.random() < .72 ? answersOf(w)[0] : B.one(Object.values(ASSOC).filter(v => v.h.some(h => window.W.hints(answersOf(w)[0]).includes(h))).map(v => v.w)) || '모르겠어요' });
     else if (st === 'ask') act(t.id, { key, do: 'ask', yes: t.gid === S.near });
     else { const L = voters(t).filter(p => p.id !== me.id && !t.voted.includes(p.id)); if (!L.length) return; L.forEach(p => act(p.id, { key, do: 'vote', yes: botVote(t) })); }
     changed();
@@ -148,7 +150,7 @@ function tend() {                               // 연습: 가상 친구의 답�
 /* 그림을 작게 줄여 보내기: 10분의 1 좌표, 앞 점과의 차이만 */
 function pack(b) {
   for (let tol = 20; ; tol *= 2) {
-    const out = [0, 1, 2, 3, 4, 5].map(i => (b.ink[i] === '@' ? SAMPLES[b.deal.w] || [] : b.ink[i] || []).map(k => {
+    const out = [0, 1, 2, 3, 4, 5].map(i => (b.ink[i] === '@' ? comPic(b.deal.w) : b.ink[i] || []).map(k => {
       const o = [k.w, k.e]; let px = 0, py = 0;
       for (let j = 0; j < k.p.length; j += 2) {
         const x = Math.round(k.p[j] / 10), y = Math.round(k.p[j + 1] / 10);
@@ -194,7 +196,7 @@ function sync() {                               // 새 라운드가 오면 새 �
 const newBook = (r, owner) => ({ owner, round: r.round, turn: 0, stage: 'count', endAt: Date.now() + 3000, ink: {}, deal: r.deal[owner], order: r.order, cfg: r.cfg });
 
 /* ---------- 연습 모드 (혼자, 인터넷 연결 없이) ----------
-   friends: 나는 한 자리에 앉고 나머지는 가상 친구. 스케치북이 실제처럼 돌아옴
+   friends: 나는 한 자리에 앉고 나머지는 컴퓨터. 스케치북이 실제처럼 돌아옴
    all:     스케치북 한 권을 들고 모든 사람 역할을 차례로 해 봄 */
 const FRIENDS = ['지우', '하준', '서연', '도윤', '수아', '민재', '예린'];
 const heldBy = (r, turn) => r.order.find(p => at(r.order, p.id, route(r.order.length)[turn]).id === me.id).id;
@@ -202,7 +204,7 @@ function friendBooks(r) {
   S.books = {};
   for (const p of r.order) {
     const b = S.books[p.id] = newBook(r, p.id);
-    for (const t of route(r.order.length)) if (t.k === 'draw' && at(r.order, p.id, t).id !== me.id) b.ink[b.deal.pieces[t.i]] = '@';   // '@' = 가상 친구가 그린 칸
+    for (const t of route(r.order.length)) if (t.k === 'draw' && at(r.order, p.id, t).id !== me.id) b.ink[b.deal.pieces[t.i]] = '@';   // '@' = 컴퓨터가 그린 칸
   }
   S.book = S.books[heldBy(r, 0)];
 }
@@ -212,20 +214,20 @@ function swapBook() {                           // 내 것은 넘기고, 이번 
 }
 function practice() {
   const o = BG.load('bg.mosaic.practice', {});
-  S = { code: '', host: true, practice: o.mode || 'split', bags: {}, book: null, room: { code: '', v: 1, phase: 'lobby', round: 0, score: 0, pts: {}, players: [], out: [], order: [], deal: {}, results: {}, cfg: { sec: o.sec || 30, level: o.level || 1 } } };
+  S = { code: '', host: true, practice: o.mode || 'friends', bags: {}, book: null, room: { code: '', v: 1, phase: 'lobby', round: 0, score: 0, pts: {}, players: [], out: [], order: [], deal: {}, results: {}, cfg: { sec: o.sec || 30, level: o.level || 1 } } };
   crew(o.n || 4); persist(); status(0); render();
 }
 const crew = n => { const nm = (me.name && me.name !== '나' ? me.name : '민준'); S.room.players = [{ id: me.id, name: nm }, ...FRIENDS.filter(f => f !== nm).slice(0, n - 1).map((name, i) => ({ id: 'bot' + i, name }))]; };
 const NEAR = { 가방: '책가방', 꿀벌: '벌', 개구리: '청개구리', 곰: '곰돌이', 사슴: '루돌프', 학교: '초등학교', 트리: '크리스마스트리' };
-const botVote = v => v.guess.includes(v.w) || v.w.includes(v.guess) ? Math.random() < .9 : NEAR[v.w] === v.guess && Math.random() < .5;
+const botVote = v => window.W.same(v.guess, answersOf(v.w)[0]) ? Math.random() < .9 : NEAR[v.w] === v.guess && Math.random() < .5;
 function practiceSetup() {
   const r = S.room, n = r.players.length;
   const seg = (k, list, now) => `<div class="seg">${list.map(([v, t]) => `<button data-p="${k}" data-v="${v}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
   app.innerHTML = `<div class="box"><div><h2>혼자 연습하기</h2><p class="mute">방을 만들지 않고 이 기기 하나로 해 봐요.</p></div>
-    <div><b>연습 방식</b>${seg('mode', [['split', '화면 나누기'], ['friends', '가상 친구와'], ['all', '한 권 따라가기']], S.practice)}
-    <p style="margin-top:8px">${S.practice === 'split' ? `태블릿 ${n}대를 한 화면에 나눠 놓고 모두 직접 조작해요. 맞히기와 투표까지 실제 게임과 똑같이 움직여요.` : S.practice === 'friends' ? '나는 한 사람만 맡고, 나머지 칸은 가상 친구가 그려요. 스케치북을 넘겨받으며 그리고 마지막에 비밀코드를 맞혀요.' : '스케치북 한 권을 들고 그리는 사람부터 맞히는 사람까지 혼자 다 해 봐요. 진짜 게임과 화면 순서가 똑같아요.'}</p></div>
+    <div><b>연습 방식</b>${seg('mode', [['friends', '컴퓨터와 하기'], ['split', '모두 내가 하기'], ['all', '한 권 따라가기']], S.practice)}
+    <p style="margin-top:8px">${S.practice === 'split' ? `태블릿 ${n}대를 한 화면에 나눠 놓고 모두 직접 조작해요. 맞히기와 투표까지 실제 게임과 똑같이 움직여요.` : S.practice === 'friends' ? '나는 한 사람만 맡고, 나머지 칸은 컴퓨터가 그려요. 스케치북을 넘겨받으며 그리고 마지막에 비밀코드를 맞혀요.' : '스케치북 한 권을 들고 그리는 사람부터 맞히는 사람까지 혼자 다 해 봐요. 진짜 게임과 화면 순서가 똑같아요.'}</p></div>
     <div><b>인원 (나 포함)</b>${seg('n', [3, 4, 5, 6, 7].map(x => [x, x + '명']), n)}</div>
-    ${S.practice === 'friends' ? '' : `<div><b>단어 단계</b>${seg('level', LEVELS.map(x => [x, x + '단계']), levelOf(r))}</div>`}
+    <div><b>단어 단계</b>${seg('level', LEVELS.map(x => [x, x + '단계']), levelOf(r))}</div>
     <div><b>한 차례 시간</b>${seg('sec', [20, 30, 45, 60].map(x => [x, x + '초']), r.cfg.sec)}</div>
     <p>${share(n)}</p>
     <p class="mute">정답을 비슷하게 써 보면(곰 → 곰돌이) 인정 투표도 연습할 수 있어요.</p>
@@ -384,7 +386,7 @@ function paint(cv, book, view, only) {          // only가 있으면 그 칸만 
     }
     x.fillStyle = '#fff'; x.fillRect(a, b, w, h);
     x.save(); x.beginPath(); x.rect(a, b, w, h); x.clip();
-    for (const s of book.ink[i] === '@' ? SAMPLES[book.deal.w] || [] : book.ink[i] || []) stroke(x, s, 0);
+    for (const s of book.ink[i] === '@' ? comPic(book.deal.w) : book.ink[i] || []) stroke(x, s, 0);
     x.restore();
   }
   x.strokeStyle = tone('grid'); x.lineWidth = Math.max(10, 1.5 / k);

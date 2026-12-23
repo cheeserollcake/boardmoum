@@ -1,0 +1,15 @@
+/* 컴퓨터 상대 - 가짜 예술가: 아는 사람은 제목 그림의 윤곽을 한 획씩, 가짜는 이미 그린 것에 덧붙임 */
+BOT.fakeartist = {
+  delay: G => G.stage === 'draw' ? 2600 + B.R(1800) : G.stage === 'vote' ? 3000 + B.R(3000) : 1500 + B.R(1200),
+  act(G, i, M, { id, g }) {
+    const T = g.lib.TITLES, dist = (p, Q) => { let s = 0, n = 0; for (let k = 0; k < p.length; k += 8) { let m = 1e9; for (const q of Q) for (let j = 0; j < q.p.length; j += 6) m = Math.min(m, Math.hypot(p[k] - q.p[j], p[k + 1] - q.p[j + 1])); s += m; n++; } return s / Math.max(1, n); };
+    if (G.stage === 'word') { const c = B.one(Object.keys(T)); return { do: 'word', g: c, t: B.one(T[c].split(' ')) }; } if (G.stage === 'look') return { do: 'seen' };
+    if (G.stage === 'draw') {
+      const n = G.ink.length; let p; if (id !== G.fake) { const K1 = INK.of(G.title).filter(k => k.p.length > 11), left = K1.filter(k => !G.ink.some(q => q.p.length === k.p.length && q.p[0] === k.p[0])); if (left.length) p = B.one(left.slice(0, 3)).p; }
+      if (!p) { const q = n ? B.one(G.ink) : null, cx = q ? q.p[0] : 500, cy = q ? q.p[1] : 375, a = 50 + B.R(90), b = 40 + B.R(80), s = B.r() * 6, e = 2 + B.r() * 4; p = []; for (let t = 0; t <= 18; t++) p.push(Math.round(B.clamp(cx + Math.cos(s + e * t / 18) * a, 30, 970)), Math.round(B.clamp(cy + Math.sin(s + e * t / 18) * b, 30, 720))); } return { do: 'line', n, p };
+    }
+    if (G.stage === 'vote') { const A = g.lib.artists(G), o = A.filter(x => x !== id); if (id === G.fake) return { do: 'vote', who: B.one(o) }; const Q = INK.of(G.title), D = o.map(x => B.avg(G.ink.filter((_, k) => A[k % A.length] === x).map(k => dist(k.p, Q)))); return { do: 'vote', who: B.best(o, (x, k) => (x.startsWith('com') ? D[k] : Math.min(D[k], 35) * .7), 22) }; }
+    if (G.stage === 'guess') { const L = (T[G.genre] || '').split(' ').filter(Boolean); return { do: 'guess', t: B.r() < .3 ? G.title : L.length ? B.one(L) : '모르겠어요' }; }   // 그림을 볼 수 없어 갈래 안에서 짐작함
+    if (G.stage === 'judge') return { do: 'judge', yes: W.same(G.guess, G.title) }; return null;
+  },
+};

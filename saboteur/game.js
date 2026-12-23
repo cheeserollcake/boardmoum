@@ -13,6 +13,7 @@ function finish(G, w) { const S = G.D.flatMap((d, i) => d.r ? [i] : []), M = G.D
 function look(G) { for (let go = true; go;) { go = false; for (const k of reach(G.B).open) { const c = G.B[k]; if (c?.hide) { c.hide = 0; const [x, y] = k.split(',').map(Number); if (!c.gold && !fits(G.B, c.o, x, y)) c.o = turn(c.o); go = true; if (c.gold) { G.found = true; return; } K.say(G, '도착한 곳은 돌이었어요!'); break; } } } }
 const cover = B => Object.fromEntries(Object.entries(B).map(([k, c]) => [k, c.hide ? { hide: 1 } : c]));
 kit({
+  lib: { spots, turn, cover, reach, key, DX, DY },
   key: 'saboteur', title: '사보타지', min: 3, max: 10,
   rules: ['모두 몰래 광부 또는 사보타지(방해꾼)가 돼요.', '왼쪽 출발점에서 오른쪽 끝 세 장 중 하나에 숨은 금까지 굴을 이어요. 나머지 두 장은 돌이에요.', '차례가 되면 카드 한 장을 써요: 길 놓기, 도구 망가뜨리기, 도구 고치기, 굴 무너뜨리기, 지도 보기. 쓸 것이 없으면 한 장을 버려요.', '길 카드는 출발점에서 이어져야 하고, 옆 카드와 길 모양이 맞아야 해요. 거꾸로 돌려도 돼요.', '도구가 하나라도 망가지면 길을 놓을 수 없어요. 같은 그림의 고치기 카드로 고쳐요.', '금에 닿으면 광부들이 금덩이를 나눠 가져요. 모두 카드가 떨어질 때까지 못 닿으면 사보타지가 금덩이를 받아요.', '정한 라운드 뒤에 금덩이가 가장 많은 사람이 이겨요.'],
   options: [{ key: 'rounds', label: '라운드', values: [[1, '1번'], [2, '2번'], [3, '3번']], def: 3 }],

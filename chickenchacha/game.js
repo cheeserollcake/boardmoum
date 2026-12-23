@@ -4,6 +4,7 @@ const Z = ['🥚', '🐣', '🌼', '🍄', '🐌', '🐛', '🐞', '🍓', '🌽
 const at = (G, p) => G.D.findIndex(d => d.p === p);
 function goal(G, i) { let p = (G.D[i].p + 1) % LEN; const jump = []; while (at(G, p) >= 0) { if (at(G, p) === i) return null; jump.push(at(G, p)); p = (p + 1) % LEN; } return { p, jump }; }
 kit({
+  lib: { goal },
   key: 'chickenchacha', title: '치킨차차', min: 2, max: 4, open: true,
   rules: ['가운데에 그림 12장이 엎어져 있고, 둘레에는 같은 그림이 그려진 길 24칸이 있어요.', '차례가 되면 내 닭 바로 앞 칸의 그림이 무엇인지 보고, 같은 그림을 가운데에서 찾아 뒤집어요.', '맞으면 한 칸 나아가고 계속해요. 틀리면 다시 엎고 다음 사람 차례예요.', '바로 앞에 다른 닭이 있으면, 그 닭들을 넘어 처음 나오는 빈칸의 그림을 찾아야 해요. 찾으면 뛰어넘으면서 그 닭들의 꽁지깃을 모두 가져와요.', '모든 꽁지깃을 모은 사람이 이겨요.'],
   setup(G) { G.F = shuffle(K.range(0, 11)); G.W = [...shuffle(K.range(0, 11)), ...shuffle(K.range(0, 11))]; G.D.forEach((d, i) => { d.p = Math.floor(LEN / G.N) * i; d.f = [i]; }); G.up = null; G.stage = 'play'; },

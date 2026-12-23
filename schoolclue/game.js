@@ -5,6 +5,7 @@ const ALL = [...S, ...W, ...P], dist = (a, b) => Math.abs((a / 3 | 0) - (b / 3 |
 const begin = (G, i) => { G.t = i; G.dice = [1 + K.R(6), 1 + K.R(6)]; G.stage = 'move'; G.ask = null; }, can = (G, i) => { const s = Math.max(1, Math.floor(K.sum(G.dice) / 3)), p = G.D[i].p; return K.range(0, 8).filter(r => r !== p && (p < 0 || dist(p, r) <= s || SECRET[p] === r)); };
 const pass = G => { const t = K.next(G, G.t, j => !G.D[j].out); if (t < 0) return K.win(G, '아무도 못 맞혔어요!'); begin(G, t); };
 kit({
+  lib: { can },
   key: 'schoolclue', title: '학교판 클루', min: 3, max: 6, logs: 5,
   rules: ['학교에서 물건이 하나 사라졌어요! 누가(6명), 무엇을(6개), 어디에(9곳) 숨겼는지 추리해요.', '인물·물건·장소 카드에서 한 장씩 몰래 뽑아 정답 봉투에 넣고, 나머지 카드는 모두 나눠 가져요. 내가 가진 카드는 정답이 아니에요!', '차례가 되면 주사위 두 개를 굴려 갈 수 있는 장소로 가요. 네 귀퉁이 장소끼리는 비밀 통로가 있어요.', '도착한 장소에서 "누가, 무엇을, 여기에 숨겼다"고 추리해요.', '다음 사람부터 차례로, 그중 한 장이라도 가진 첫 사람이 카드 한 장을 추리한 사람에게만 몰래 보여 줘요.', '추리 수첩에 표시하면서 정답을 좁혀요. 카드를 누르면 표시가 ✕ → ? → ○로 바뀌어요.', '정답을 알겠으면 내 차례에 마지막 추리를 해요. 맞으면 승리! 틀리면 탈락하고 카드만 보여 줘요.'],
   setup(G) { G.ans = [K.R(6), 6 + K.R(6), 12 + K.R(9)]; const c = shuffle(K.range(0, 20).filter(x => !G.ans.includes(x))); G.D.forEach((d, i) => { d.h = c.filter((_, k) => k % G.N === i).sort((a, b) => a - b); d.p = -1; d.out = false; d.mk = {}; d.h.forEach(x => d.mk[x] = 4); d.note = ''; }); begin(G, 0); },

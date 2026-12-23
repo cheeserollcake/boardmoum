@@ -17,6 +17,7 @@ function open(G, j) {
 const raise = (G, i, n) => { G.bid = n; G.by = i; if (n >= total(G)) return reveal(G); G.t = K.next(G, i, j => alive(G, j) && !G.D[j].pass); };
 const reveal = G => { G.stage = 'open'; G.t = G.by; G.need = G.bid; const d = G.D[G.by]; while (G.stage === 'open' && G.need && d.up < d.pile.length) open(G, G.by); };
 kit({
+  lib: { left, total },
   key: 'skull', title: '스컬', min: 3, max: 6,
   rules: ['모두 장미 3장과 해골 1장을 가져요. 먼저 한 장씩 뒤집어서 내려놓아요.', '차례가 되면 한 장을 더 올리거나, "장미를 몇 장 찾을 수 있다"고 도전해요.', '누가 도전하면 다음 사람부터는 더 큰 수를 부르거나 포기해요.', '가장 큰 수를 부른 사람이 그만큼 카드를 뒤집어요. 내 카드를 모두 먼저 뒤집고, 모자라면 다른 사람 카드를 위에서부터 골라요.', '장미만 나오면 성공! 두 번 성공하면 이겨요.', '해골이 나오면 카드 한 장을 잃어요. 카드가 하나도 없으면 탈락이고, 마지막까지 남아도 이겨요.'],
   setup(G) { G.D.forEach(d => { d.h = [0, 0, 0, 1]; d.win = 0; }); G.rd = 0; fresh(G, 0); },

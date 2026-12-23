@@ -3,6 +3,7 @@
 const ROLE = { 4: [3, 2], 5: [4, 2], 6: [4, 2], 7: [5, 3], 8: [6, 3] }, F = [['빈 상자', '□', 'w'], ['보물', '◆', 'y'], ['크라켄', '🐙', 'r']];
 const deal = G => { G.pool = shuffle(G.pool); const n = 6 - G.rd; G.D.forEach((d, i) => { d.h = G.pool.slice(i * n, (i + 1) * n); d.seen = false; }); G.opened = []; G.stage = 'look'; };
 kit({
+  lib: { F },
   key: 'nokraken', title: '노터치크라켄', min: 4, max: 8,
   rules: ['모두 몰래 탐험대 또는 해골단이 돼요. 해골단이 더 적어요.', '상자 카드를 5장씩 받아 나만 확인해요. 그다음 카드는 섞여서 어디에 무엇이 있는지는 나도 몰라요.', '"내 상자에 보물이 2개 있어!"처럼 말해요. 거짓말을 해도 돼요.', '열쇠를 가진 사람이 다른 사람의 상자를 하나 열어요. 상자를 열린 사람이 다음 열쇠를 가져요.', '사람 수만큼 상자를 열면 한 라운드가 끝나요. 남은 카드를 모두 섞어 한 장씩 적게 다시 나눠요.', '보물을 모두 찾으면 탐험대가 이겨요. 크라켄이 나오거나 4라운드 안에 보물을 다 못 찾으면 해골단이 이겨요.'],
   setup(G) { const [a, b] = ROLE[G.N], r = shuffle([...Array(a).fill(0), ...Array(b).fill(1)]); G.D.forEach((d, i) => d.r = r[i]); G.pool = [...Array(G.N).fill(1), 2, ...Array(G.N * 4 - 1).fill(0)]; G.got = 0; G.t = K.R(G.N); deal(G); },

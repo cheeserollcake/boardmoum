@@ -26,6 +26,7 @@ function grade(G) {
 let off = null;                                  // 카드나 단추가 아닌 곳을 누르면 고른 카드를 놓음
 document.addEventListener('click', e => { if (off && !e.target.closest?.('button, input, a, label, dialog')) off(); });
 playGame({
+  lib: { face, solvers, sign },
   key: 'soclover', title: '쏘클로버', min: 3, max: 6, demo: window.DEMO, panel: window.PANEL,
   rules: ['각자 클로버 판에 낱말 카드 4장이 놓여요. 카드 자리와 방향은 마음대로 바꿀 수 있어요.', '클로버의 네 변마다 바깥쪽 낱말 두 개를 함께 떠올리게 하는 한 단어 힌트를 써요.', '모두 쓰면 한 사람씩 판을 공개해요. 카드에는 가짜 한 장이 섞여요.', '판 주인은 말하지 않고, 나머지 사람이 상의해서 카드를 제자리에 놓아요. 카드를 돌릴 수도 있어요. 의견이 갈리면 판 주인의 왼쪽 사람이 정하고, 모두 확인하기를 눌러야 제출돼요.', '한 번에 모두 맞히면 6점! 틀리면 틀린 카드만 빼고 한 번 더 도전하고, 맞힌 카드 수만큼 점수를 얻어요.'],
   options: [LEVEL_OPT],

@@ -24,6 +24,7 @@ function flow(G) {                                        // 할 사람이 정�
 }
 const round = G => { G.D.forEach(d => Object.assign(d, { c: [], m: [], heart: false, on: true, bust: false, got: 0 })); G.q = []; G.force = null; G.seven = -1; G.deal = 0; G.first = (G.rd - 1) % G.N; G.cur = (G.first + G.N - 1) % G.N; flow(G); };
 kit({
+  lib: { worth, live, deck },
   key: 'flip7', title: '플립7', min: 3, max: 10, open: true,
   rules: ['숫자 카드는 12가 12장, 11이 11장 … 1이 1장, 0이 1장 있어요. 큰 숫자일수록 또 나오기 쉬워요.', '차례가 되면 한 장 더 받거나 멈춰요. 멈추면 숫자를 모두 더한 만큼 점수를 얻어요.', '이미 가진 숫자가 또 나오면 터져서 이번 라운드는 0점이에요.', '서로 다른 숫자 7장을 모으면 15점을 더 얻고 라운드가 바로 끝나요.', "'얼음'은 고른 사람을 그 자리에서 멈추게 해요. '세 장 더'는 고른 사람이 세 장을 연달아 받아요. '한 번 더'는 터질 때 한 번 살려 줘요.", '+ 카드는 점수를 더하고, x2 카드는 숫자의 합을 두 배로 만들어요.', '라운드가 끝났을 때 목표 점수를 넘은 사람 중 점수가 가장 높은 사람이 이겨요.'],
   options: [{ key: 'goal', label: '목표 점수', values: [[100, '100점'], [150, '150점'], [200, '200점']], def: 200 }],

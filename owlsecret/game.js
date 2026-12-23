@@ -5,6 +5,7 @@ function deal(G) { if (!G.bag.length) G.bag = shuffle(WORDS[G.cfg.level]); G.w =
 function end(G, ok) { const c = G.H[G.k].map(normText); G.hit = G.H.map((h, x) => x === G.k ? 0 : new Set(h.map(normText).filter(t => c.includes(t))).size); const stolen = c.filter(t => G.H.some((h, x) => x !== G.k && h.some(y => normText(y) === t))).length; G.got = G.H.map((_, x) => x === G.k ? ok ? 2 + 3 - stolen : 0 : G.hit[x] + (ok ? 0 : 2)); G.got.forEach((n, x) => G.S[x] += n); G.ok = ok; if (ok) G.W[G.k]++; G.stage = 'end'; }
 const jury = G => G.players.map((_, i) => i).filter(i => i !== G.gs), tally = G => { if (!VOTE.left(G.yn, jury(G)).length) end(G, VOTE.won(G.yn, jury(G))); };
 kit({
+  lib: { team },
   key: 'owlsecret', title: '부엉이의 3가지 비밀', min: 4, max: 10,
   rules: ['둘씩 짝을 지어 팀이 돼요. (홀수면 한 팀은 세 명이에요.) 앉은 순서로 번갈아 팀이 정해져요.', '술래 팀에서 한 명은 힌트를 쓰고, 한 명(술래)은 비밀 낱말을 맞혀요. 술래만 비밀 낱말을 못 봐요.', '힌트를 쓰는 사람은 비밀 낱말을 떠올릴 세 낱말을 써요.', '다른 팀은 그 세 낱말이 무엇일지 짐작해서 똑같이 써 봐요.', '술래가 맞히면 술래 팀은 2점과, 다른 팀이 짐작하지 못한 힌트마다 1점을 얻어요. 틀리면 0점이고 다른 팀이 2점씩 얻어요.', VOTE.RULE + ' 술래를 뺀 모두가 투표해요.', '다른 팀은 짐작한 힌트마다 1점을 얻어요. 너무 뻔한 힌트는 들켜요!', '목표 점수에 먼저 도착한 팀이 이겨요.'],
   options: [LEVEL_OPT, { key: 'goal', label: '목표 점수', values: [[10, '10점'], [15, '15점'], [20, '20점']], def: 15 }],

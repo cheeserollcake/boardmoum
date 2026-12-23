@@ -14,6 +14,7 @@ function find(h) {                                        // 손에서 낼 수 �
 }
 const finish = (G, w) => { K.finish(G, G.D.map(d => left(d.h)), { low: true, unit: '점 남음' }); if (w >= 0) G.title = `${K.nm(G, w)} 님 승리!`; };
 kit({
+  lib: { worth, jk, num, col },
   key: 'rummikub', title: '루미큐브', min: 2, max: 4,
   rules: ['4가지 색, 1부터 13까지 타일이 두 벌씩 있고 조커가 2개 있어요. 14개씩 받아요.', '묶음은 3개 이상이에요. 같은 숫자에 색이 모두 다르거나(최대 4개), 같은 색에 숫자가 이어져야 해요.', '처음 낼 때는 내 타일만으로 합이 30 이상이어야 해요.', '처음 내고 나면, 바닥에 있는 묶음에 붙이거나 묶음을 쪼개고 다시 짤 수 있어요. 차례가 끝날 때 모든 묶음이 바르게 되어 있으면 돼요.', '낼 수 없거나 내기 싫으면 타일을 하나 가져오고 차례가 끝나요.', '조커는 아무 타일로나 쓸 수 있어요.', '먼저 손을 비운 사람이 이겨요. 남은 타일이 없는데 아무도 못 내면, 손에 남은 수가 가장 작은 사람이 이겨요.'],
   setup(G) { G.deck = shuffle(K.range(0, 105)); G.D.forEach(d => { d.h = order(G.deck.splice(0, 14)); d.in = false; }); G.T = []; G.pass = 0; G.stage = 'play'; },
