@@ -10,6 +10,7 @@
      view(G, pid) → 그 사람에게 보일 것      { over: true }면 끝난 화면
      html(V, api), wire(el, V, api)         그리기
      skip(G, pid)                           응답 없는 사람 건너뛰기
+     patch(el, V, api) → bool               바뀐 곳만 고쳐 그리기(없어도 됨)
      open: true                             모두 보여도 되는 게임(한 대로 할 때 가림 화면 없음)
      noLocal: true                          태블릿 한 대로는 할 수 없는 게임
      timeout(G), expire(V, api)             시간이 다 됐을 때 (방장 / 각자 기기)
@@ -208,10 +209,12 @@ function playGame(game) {
     toParent({ sim: 'stage', turn: V.mine && !V.over, who: V.over ? '끝' : V.mine ? '할 일 있음' : '기다리는 중' });
     scoreBar(V);
     const sig = who + JSON.stringify(V); if (sig === last) return;
+    const api = { me: who, host: S.host, local: !!S.local, esc, send: a => send(a), pad, show, padInk: k => S.pads[k] || [], toast, redraw: () => { last = ''; draw(); }, mem: S.mem ||= {} };
+    // patch: 화면을 새로 그리지 않고 바뀐 곳만 고칠 수 있으면 true. 글을 쓰던 칸이 그대로 남음
+    if (last && app.dataset.k === who + '|' + (V.k ?? '') && game.patch?.(app, V, api)) { last = sig; return; }
     if (composing && V.k !== undefined && app.dataset.k === who + '|' + V.k) { dirty = true; return; }
     const kept = {}, same = app.dataset.k === who + '|' + (V.k ?? ''); if (same) app.querySelectorAll('input[id]').forEach(i => kept[i.id] = i.value);
     const foc = document.activeElement?.id, top = same ? app.scrollTop : 0; last = sig; app.dataset.k = who + '|' + (V.k ?? '');
-    const api = { me: who, host: S.host, local: !!S.local, esc, send: a => send(a), pad, show, padInk: k => S.pads[k] || [], toast, redraw: () => { last = ''; draw(); }, mem: S.mem ||= {} };
     const others = V.quiet ? [] : V.wait.filter(x => !(V.mine && V.wait.length === 1));
     app.innerHTML = `<div class="g">${game.html(V, api)}${V.over ? overHtml() : others.length && !S.local ? `<div class="wait"><span>기다리는 사람: ${others.map(esc).join(', ')}</span>${S.host ? '<button class="txt" id="skip">응답이 없으면 건너뛰기</button>' : ''}</div>` : ''}</div>`;
     for (const id in kept) { const i = document.getElementById(id); if (i && !i.value) i.value = kept[id]; }
