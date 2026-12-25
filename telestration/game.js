@@ -28,7 +28,7 @@ const grow = a => a.map(o => { const p = []; let x = 0, y = 0; for (let j = 2; j
 const book = (V, id) => `<div class="tl-w"><div class="tl-book"><div class="tl-page"><div class="tl-coil" aria-hidden="true"></div><b class="tl-name">${V.draw ? '그려 봐요!' : '맞혀 봐요!'}</b><div class="tl-in"><div class="pad" id="${id}"></div>${V.draw ? `<i class="tl-no" aria-hidden="true">${V.s + 1}</i>` : ''}</div></div><div class="tl-tabs" aria-label="${V.n}장 가운데 ${V.s + 1}번째">${Array.from({ length: V.n }, (_, i) => `<i class="${i === V.s ? 'now' : i < V.s ? 'ok' : ''}">${i + 1}</i>`).join('')}</div></div></div>`;
 playGame({
   lib: { bookAt, drawing },
-  key: 'telestration', title: '텔레스트레이션', min: 3, max: 12, demo: window.DEMO, panel: window.PANEL,
+  key: 'telestration', title: '텔레스트레이션', noFin: true, min: 3, max: 12, demo: window.DEMO, panel: window.PANEL,
   rules: ['각자 비밀 단어를 하나씩 골라요.', '단어를 보고 그림을 그려요. 글자나 숫자는 쓰면 안 돼요.', '시간이 끝나면 스케치북이 옆 사람에게 넘어가요. 받은 사람은 그림만 보고 무엇인지 써요.', '다음 사람은 그 답만 보고 다시 그림을 그려요. 그림과 답을 번갈아 이어 가요.', '다 돌면 모든 스케치북의 그림과 답을 나란히 펼쳐 봐요. 처음 단어가 끝까지 전해졌는지 확인해요!', '사람이 홀수면 처음에 옆 사람 단어부터 그려요.'],
   options: [LEVEL_OPT, { key: 'sec', label: '그리는 시간', values: [[45, '45초'], [60, '60초'], [90, '90초']], def: 60 }],
   start(players, cfg) { const W = shuffle(WORDS[cfg.level]); return { players, sec: cfg.sec, stage: 'word', step: 0, done: [], until: 0, books: players.map(p => ({ owner: p.id, opts: [W.pop(), W.pop(), W.pop()], word: '', pages: [] })) }; },

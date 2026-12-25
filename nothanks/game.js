@@ -68,20 +68,26 @@ const place = (el, V, base, move) => {
   if (mid) at(mid, mx, y0, mw2, 0, 70);
   dk.style.cssText = `left:${x0}px;top:${y0 - dh / 2 + th / 2}px;width:${dw}px;height:${dh}px;font-size:${dw}px`; dk.innerHTML = K.times(V.left, k => `<i style="transform:translate(${(k * th / V.left).toFixed(1)}px,${(-k * th / V.left).toFixed(1)}px)"></i>`).join('');
   pot.style.cssText = `left:${px}px;top:${py}px;width:${pw}px;height:${ph}px`; pot.innerHTML = V.card ? coins(V.pot, pw, ph - 24, land ? 2 : 1.5) + `<b>${V.pot ? V.pot + '개' : ''}</b>` : ''; left.style.cssText = `left:${x0 + dw / 2}px;top:${y0 + dh / 2 + th / 2 + 3}px`;
-  const pc = [px, py], now = { P, chip: [...V.chip], pot: V.pot, W, H, base, chips, pc };
+  const pc = [px, py], now = { P, chip: [...V.chip], n: V.C.map(c => c.flat().length), card: V.card, pot: V.pot, W, H, base, chips, pc };
   // 움직임: 가져간 카드가 날아가 이어 붙고, 코인이 오감
   if (move && old && old.W === W && old.H === H && old.base === base && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
     const tf = ([x, y, w, r], q) => `translate(-50%,-50%) translate(${x - q[0]}px,${y - q[1]}px) rotate(${r}deg) scale(${w / q[2]})`, E = { duration: 650, easing: 'cubic-bezier(.3,.9,.3,1)', fill: 'backwards' };
     for (const c in P) { const e = T.querySelector(`[data-c="${c}"]`), a = old.P[c], b = P[c]; if (!a) e.animate([{ transform: tf(dc, b) + ' rotateY(90deg)' }, { transform: tf(b, b) + ' rotateY(0deg)' }], { ...E, delay: 420, duration: 420 }); else if (a.some((v, k) => Math.abs(v - b[k]) > .6)) { if (+c === eye?.card) e.style.zIndex = 90; e.animate([{ transform: tf(a, b) }, { transform: tf(b, b) }], E); } }
+    const R0 = T.getBoundingClientRect(), HD = (a, b, i, dl = 0) => { const q = [R0.left + chips[i][0], R0.top + chips[i][1]], c = [R0.left + pc[0], R0.top + pc[1]], n = Math.hypot(q[0] - c[0], q[1] - c[1]) || 1; MOTION.hand(MOTION.layerOf(T.parentElement), [R0.left + a[0], R0.top + a[1]], [R0.left + b[0], R0.top + b[1]], [q[0] + (q[0] - c[0]) / n * 90, q[1] + (q[1] - c[1]) / n * 90], i, dl, 620); };
     const fly = (n, a, b) => { const e = document.createElement('div'); e.className = 'nt-fly'; e.innerHTML = coins(n, 150, 120, land ? 1.6 : 1.1); T.append(e); const m = p => `translate(-50%,-50%) translate(${p[0]}px,${p[1]}px)`; e.animate([{ transform: m(a) }, { transform: m([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 26]) }, { transform: m(b) }], { duration: 520, easing: 'ease-in-out' }).onfinish = () => e.remove(); };
-    V.chip.forEach((c, i) => { const d = c - old.chip[i]; if (d === -1 && V.pot === old.pot + 1) fly(1, chips[i], pc); else if (d > 0 && d === old.pot) fly(d, pc, chips[i]); });
+    V.chip.forEach((c, i) => { const d = c - old.chip[i]; if (d === -1 && V.pot === old.pot + 1) { fly(1, chips[i], pc); HD(chips[i], pc, i); } else if (d > 0 && d === old.pot) fly(d, pc, chips[i]); const g = V.C[i].flat().length > old.n[i] ? old.card : 0; if (g && old.P[g] && P[g]) HD(old.P[g], P[g], i); });
   }
-  old = now; eye = { card: V.card };
+  if (move && old) heard(V, old, now); old = now; eye = { card: V.card };
 };
 let ro = null;
+/* 소리: 코인을 내면 딱, 가져가면 우수수, 이어지는 카드면 딩동댕 */
+function heard(V, a, b) {
+  const paid = V.chip.some((c, i) => c === a.chip[i] - 1 && V.pot === a.pot + 1), won = V.chip.findIndex((c, i) => V.C[i].flat().length > a.n[i]); if (paid) return SND.play('chip', 0, 80); if (won < 0) return;
+  SND.play('card', 0, 80); if (a.pot) setTimeout(() => SND.play('chips', 0, 80), 200); if (a.card && V.C[won].some(r => r.length > 1 && r.includes(a.card))) setTimeout(() => SND.play('link', 0, 80), a.pot ? 620 : 380);
+}
 kit({
   key: 'nothanks', title: '노땡스', min: 3, max: 7, open: true, logs: 1,
-  rules: ['3부터 35까지의 카드 중 9장을 몰래 빼고 시작해요. 카드에 적힌 숫자는 벌점이에요.', '차례가 되면 가운데 카드를 가져가거나, 코인 하나를 내고 다음 사람에게 넘겨요.', '카드를 가져가면 그 옆에 쌓인 코인도 모두 가져와요. 새 카드가 나오고, 가져간 사람의 다음 사람부터 시작해요.', '코인이 없으면 반드시 카드를 가져가야 해요.', '숫자가 이어진 카드(예: 24, 25, 26)는 저절로 한 묶음이 되고, 가장 작은 숫자만 벌점이에요. 남은 코인 하나는 벌점을 1점 줄여요.', '카드가 모두 없어지면 벌점이 가장 적은 사람이 이겨요.'],
+  rules: ['3부터 35까지의 카드 33장 중 9장을 몰래 빼고 24장으로 해요. 카드에 적힌 숫자는 벌점이에요.', '차례가 되면 가운데 카드를 가져가거나, 코인 하나를 내고 다음 사람에게 넘겨요.', '카드를 가져가면 그 옆에 쌓인 코인도 모두 가져와요. 새 카드가 나오고, 가져간 사람의 다음 사람부터 시작해요.', '코인이 없으면 반드시 카드를 가져가야 해요.', '숫자가 이어진 카드(예: 24, 25, 26)는 저절로 한 묶음이 되고, 가장 작은 숫자만 벌점이에요. 남은 코인 하나는 벌점을 1점 줄여요.', '카드가 모두 없어지면 벌점이 가장 적은 사람이 이겨요.'],
   setup(G) { const n = G.N <= 5 ? 11 : G.N === 6 ? 9 : 7; G.D.forEach(d => { d.c = []; d.chip = n; }); G.deck = shuffle(K.range(3, 35)).slice(9); G.stage = 'play'; flip(G); },
   todo: G => [G.t], moves: (G, i) => G.D[i].chip ? [{ do: 'no' }, { do: 'take' }] : [{ do: 'take' }],
   act(G, i, a) {
@@ -89,6 +95,7 @@ kit({
     if (a.do === 'no') { if (!d.chip) return '코인이 없어요. 카드를 가져가야 해요.'; d.chip--; G.pot++; G.t = (i + 1) % G.N; return true; }
     if (a.do === 'take') { d.c.push(G.card); d.chip += G.pot; K.say(G, `${K.nm(G, i)} 님이 ${G.card} 카드${G.pot ? `와 코인 ${G.pot}개` : ''}를 가져갔어요.`); G.t = (i + 1) % G.N; flip(G); return true; }
   },
+  fin: G => ({ wait: 1300, sub: '벌점이 가장 적어요!' }),
   view: G => ({ k: 'nt', card: G.card, pot: G.pot, left: G.deck.length, C: G.D.map(d => runs(d.c)), chip: G.D.map(d => d.chip) }),
   html(V, u) {
     const t = `<div class="nt-t">${V.P.map((_, i) => `<div class="nt-z ${!V.over && i === V.t ? 'now' : ''}" data-z="${i}"></div>`).join('')}<div class="nt-dk" aria-hidden="true"></div>${V.C.flat(2).map(n => card(n)).join('')}${V.card ? card(V.card, 'mid') : ''}<div class="nt-pot" role="img" aria-label="쌓인 코인 ${V.pot}개"></div><span class="nt-left">${V.card ? `남은 카드 ${V.left}장` : ''}</span>${V.P.map((p, i) => `<div class="nt-p ${!V.over && i === V.t ? 'now' : ''}" data-p="${i}"><b>${u.esc(p)}</b><span class="nt-h"></span><em>${V.chip[i]}<s>개</s></em></div>`).join('')}</div>`;

@@ -62,6 +62,7 @@ playGame({
   skip(G, id) { if (G.stage === 'write') { G.boards.find(b => b.id === id).clue = ['?', '?', '?', '?']; if (G.boards.every(b => b.clue)) openBoard(G); } else if (!G.slot.includes(null)) { G.oks.push(id); grade(G); } else { G.good = [0, 0, 0, 0]; G.pt = G.lock.filter(Boolean).length; G.score += G.pt; G.got.push([nm(G, G.boards[G.b].id), G.pt]); G.stage = 'result'; } },
   view(G, id) {
     const V = { k: G.stage + G.b, stage: G.stage, b: G.b, over: G.stage === 'over', score: { label: '함께 모은 점수', total: G.score + '점', each: G.got }, max: G.boards.length * 6, sum: G.score, got: G.got };
+    if (V.over) V.fin = { title: `모두 합쳐 ${G.score}점!`, sub: G.score >= V.max ? '완벽해요! 모든 클로버를 한 번에 맞혔어요.' : `가장 높은 점수는 ${V.max}점이에요. ${G.score >= V.max * .7 ? '마음이 아주 잘 통했어요!' : '다음에는 더 잘 통할 거예요!'}`, rank: RANK(G.got.map(([n, p]) => [n + ' 님의 클로버', p])) };
     if (G.stage === 'write') { const b = G.boards.find(b => b.id === id); V.sent = !!b.clue; V.cards = b.rot.map((r, i) => face(b.cards[i], r)); }
     if (G.stage === 'solve' || G.stage === 'result') { const b = G.boards[G.b]; V.owner = nm(G, b.id); V.isO = b.id === id; V.clue = b.clue; V.tr = G.try;
       if (G.stage === 'solve') { V.C = G.rots.map((r, i) => face(b.cards[i], r)); V.slot = G.slot; V.lock = G.lock; V.tray = G.tray.filter(c => !G.slot.includes(c)); V.sg = sign(G); V.did = G.oks.includes(id); V.n = G.local ? '' : ` (${G.oks.length}/${solvers(G).length}명)`;

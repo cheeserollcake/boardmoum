@@ -86,6 +86,7 @@ playGame({
     if (G.stage === 'check' && iG) V.cnt = G.clues.length;
     if (G.stage === 'judge') { V.did = id in G.yn; V.cnt = `${Object.keys(G.yn).length}/${givers(G).length}명`; }
     if (G.stage === 'result' && G.yn) V.vt = VOTE.text(G.yn);
+    if (V.over) V.fin = { title: `함께 ${G.score}점을 모았어요!`, sub: `카드 ${G.total}장 중에서 맞힌 카드예요.`, bad: G.score * 3 < G.total, rank: G.log.map(([a, b]) => [a, { ok: '맞힘', no: '틀림', pass: '넘김' }[b], '·']) };
     return V;
   },
   html(V, { esc, mem }) {

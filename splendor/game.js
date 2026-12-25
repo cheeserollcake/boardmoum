@@ -12,6 +12,7 @@ function end(G) { if (G.D[G.t].pts >= G.cfg.goal) G.last = true; G.t = (G.t + 1)
 function done(G) { const d = G.D[G.t]; if (K.sum(d.g) > 10) { G.stage = 'toss'; return; } const f = fits(G, d); if (f.length > 1) G.stage = 'noble'; else if (f.length) visit(G, f[0]); else end(G); }
 const refill = (G, l, k) => { if (G.deck[l].length) G.row[l][k] = G.deck[l].pop(); else G.row[l].splice(k, 1); };
 const kinds = b => b.slice(0, 5).filter(Boolean).length;
+let SEEN = null;
 kit({
   lib: { bill, can, fits, kinds },
   key: 'splendor', title: '스플랜더', min: 2, max: 4, open: true, logs: 2,
@@ -44,7 +45,7 @@ kit({
     const seat = (i, pos) => { const d = V.D[i];
       const cols = R5.map(c => { const L = d.own.filter(x => x.c === c).sort((a, b) => a.p - b.p); return `<div class="sp-col" role="img" aria-label="${CN[c]} 카드 ${L.length}장, 코인 ${d.g[c]}개"><div class="sp-own${L.length > 4 ? ' many' : ''}">${L.map(x => SP.card(x)).join('') || '<span class="sp-slot"></span>'}${L.length > 1 ? `<b>${L.length}</b>` : ''}</div><div class="sp-pile">${SP.stack(c, d.g[c])}<b>${d.g[c] || ''}</b></div></div>`; }).join('');
       const backs = d.res.length && (u.local || i !== V.me || V.over) ? `<div class="sp-bks" role="img" aria-label="찜한 카드 ${d.res.length}장">${d.res.map(l => `<span>${SP.back(l)}</span>`).join('')}</div>` : '';
-      return `<section class="sp-seat ${pos} ${!V.over && i === V.t ? 'now' : ''}"><h3><span>${u.nm(i)}</span><em>${d.pts}점</em>${d.nobs.map(n => `<span class="sp-nb">${SP.noble(n)}</span>`).join('')}<small>코인 ${K.sum(d.g)}/10</small></h3><div class="sp-cols">${cols}<div class="sp-col gold" role="img" aria-label="황금 코인 ${d.g[5]}개">${backs || '<div class="sp-own"></div>'}<div class="sp-pile">${SP.stack(5, d.g[5])}<b>${d.g[5] || ''}</b></div></div></div>${pos === 'me' || V.over || pos === 'big' ? '' : `<button class="sp-see" data-s="${K.J({ peek: i })}" aria-label="${u.nm(i)} 님 자리 크게 보기"></button>`}</section>`; };
+      return `<section data-p="${i}" class="sp-seat ${pos} ${!V.over && i === V.t ? 'now' : ''}"><h3><span>${u.nm(i)}</span><em>${d.pts}점</em>${d.nobs.map(n => `<span class="sp-nb">${SP.noble(n)}</span>`).join('')}<small>코인 ${K.sum(d.g)}/10</small></h3><div class="sp-cols">${cols}<div class="sp-col gold" role="img" aria-label="황금 코인 ${d.g[5]}개">${backs || '<div class="sp-own"></div>'}<div class="sp-pile">${SP.stack(5, d.g[5])}<b>${d.g[5] || ''}</b></div></div></div>${pos === 'me' || V.over || pos === 'big' ? '' : `<button class="sp-see" data-s="${K.J({ peek: i })}" aria-label="${u.nm(i)} 님 자리 크게 보기"></button>`}</section>`; };
     if (V.over) return `<div class="sp-seats">${V.P.map((_, i) => seat(i, 'big')).join('')}</div>`;
     const bank = `<div class="sp-bank">${[0, 1, 2, 3, 4, 5].map(c => { const n = g.filter(y => y === c).length; return `<button data-g="${c}" class="${c === 5 ? 'gold' : ''}" aria-pressed="${!!n || c === 5 && !!m.i}" ${play && (c === 5 || V.bank[c]) || c === 5 ? '' : 'disabled'} aria-label="${CN[c]} ${V.bank[c]}개 남음${n ? `, ${n}개 고름` : ''}">${SP.stack(c, V.bank[c] - n)}<b>${V.bank[c] - n}</b><small>${CN[c]}</small></button>`; }).join('')}</div>`;
     const rows = [2, 1, 0].map(l => `<div class="sp-row"><button class="sp-c deck" ${V.left[l] ? '' : 'disabled'} aria-pressed="${m.l === l && m.k === 'top'}" data-s="${K.J({ l, k: 'top', g: [], i: 0 })}" aria-label="${l + 1}단계 더미 ${V.left[l]}장">${V.left[l] ? SP.back(l) : ''}<b>${V.left[l]}장</b></button>${V.row[l].map((c, k) => card(c, l, k)).join('')}</div>`).join('');
@@ -69,9 +70,17 @@ kit({
     const peek = m.peek != null ? `<div class="sp-peek" data-s="${K.J({ peek: null })}"><div>${seat(m.peek, 'big')}<button class="btn" data-s="${K.J({ peek: null })}">닫기</button></div></div>` : '';
     return `<div class="sp n${N}">${board}${act}${K.range(0, N - 1).map(k => (base + k) % N).map(i => seat(i, where(i))).join('')}${peek}</div>`;
   },
-  after(el, V, api) { el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+  fin: G => ({ wait: 900 }),
+  after(el, V, api) {
+    // 차례가 넘어가면 소리, 누군가 목표 점수가 되면 마지막 바퀴를 크게 알림
+    const now = [V.t, V.last, V.n], was = SEEN; SEEN = now; if (was && !V.over && V.n >= was[2]) {
+      if (V.last && !was[1]) { SND.play('last'); const m = Math.max(...V.D.map(d => d.pts)); FLASH(`<b>마지막 바퀴!</b>${api.esc(V.P[V.D.findIndex(d => d.pts === m)])} 님이 ${V.goal}점을 넘었어요. 이번 바퀴까지만 해요.`, '', 2600); }
+      else if (V.t !== was[0]) setTimeout(() => SND.play('turn', 0, 500), 380);
+    }
+    el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
     const m = api.mem, c = +b.dataset.g; let g = m.g || []; m.l = m.k = null; m.i = c === 5 && !m.i ? 1 : 0; if (c === 5) g = [];
     else if (b.dataset.off) { g = [...g]; g.splice(g.indexOf(c), 1); } else if (g.includes(c)) g = g.length === 1 && V.bank[c] >= 4 ? [c, c] : g.filter(x => x !== c); else g = g.length === 2 && g[0] === g[1] || g.length >= 3 ? [c] : [...g, c];
-    m.g = g; api.redraw(); }); },
+    m.g = g; api.redraw(); });
+  },
 });
 }

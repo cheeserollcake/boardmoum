@@ -17,14 +17,16 @@ const K = {
   col: { r: '#c43a56', b: '#3063b8', g: '#27804d', y: '#a86f00', p: '#7b4fc0', k: '#3a3d48', w: '#75664a', o: '#c2541a', t: '#0f7f8c' },
   nm: (G, i) => G.players[i]?.name ?? '', say(G, t) { G.log.push(K.j(t)); if (G.log.length > 30) G.log.shift(); },
   // 조사 맞추기: '공작{을}' → '공작을', '3{을}' → '3을', '대사{으로}' → '대사로'
-  j: t => t.replace(/([가-힣]|\d)(['"]?)\{(을|이|은|이었|으로|과)\}/g, (_, c, q, p) => { const n = /\d/.test(c) ? { 0: 21, 1: 8, 3: 16, 6: 1, 7: 8, 8: 8 }[c] || 0 : (c.charCodeAt(0) - 44032) % 28; return c + q + (p === '으로' ? n && n !== 8 ? '으로' : '로' : n ? p : { 을: '를', 이: '가', 은: '는', 이었: '였', 과: '와' }[p]); }),
+  j: t => t.replace(/([가-힣]|\d|[JQKA])(['"]?)\{(을|이|은|이었|으로|과)\}/g, (_, c, q, p) => { const n = /[JQKA]/.test(c) ? 0 : /\d/.test(c) ? { 0: 21, 1: 8, 3: 16, 6: 1, 7: 8, 8: 8 }[c] || 0 : (c.charCodeAt(0) - 44032) % 28; return c + q + (p === '으로' ? n && n !== 8 ? '으로' : '로' : n ? p : { 을: '를', 이: '가', 은: '는', 이었: '였', 과: '와' }[p]); }),
   next: (G, i, ok = () => true) => { for (let k = 1; k <= G.N; k++) { const j = (i + k) % G.N; if (ok(j)) return j; } return -1; },
   finish(G, pts, o = {}) {                         // 점수로 끝내기. o.low 낮은 점수가 이김, o.tie 같은 점수일 때 견줄 값
     const s = o.low ? 1 : -1, t = o.tie || pts.map(() => 0), L = pts.map((p, i) => [i, p]).sort((a, b) => s * (a[1] - b[1]) || t[b[0]] - t[a[0]]), w = L.filter(x => x[1] === L[0][1] && t[x[0]] === t[L[0][0]]);
     G.rank = L.map(([i, p]) => [i, p + (o.unit ?? '점')]); G.title = w.map(x => K.nm(G, x[0])).join(', ') + ' 님 승리!'; G.stage = 'over';
   },
   win(G, title, rank = null) { G.title = title; G.rank = rank; G.stage = 'over'; },
-  J: x => BG.esc(JSON.stringify(x)),
+  J: x => BG.esc(JSON.stringify(x)), rk: () => K.R(1e9) + 1,
+  // 걷는 말: w 말 이름, at 지금 칸, x 덧붙일 표시(MOTION이 읽음)
+  wk: (svg, w, at, x = '') => svg.replace('<svg', `<svg data-w="${w}" data-at="${at}" ${x}`),
   /* 나무 말: 동그란 머리와 아래로 퍼지는 몸 */
   pawn: (c, t = '') => `<svg class="pawn" viewBox="0 0 60 104" ${t ? `role="img" aria-label="${BG.esc(t)}"` : 'aria-hidden="true"'}><path d="M23 38C22 58 6 72 3 91Q2 101 30 101Q58 101 57 91C54 72 38 58 37 38Z" fill="${c}"/><circle cx="30" cy="22" r="20" fill="${c}"/><path d="M37 38C38 58 54 72 57 91Q58 101 30 101Q46 92 40 72Q36 56 34 40Z" fill="#000" opacity=".13"/><path d="M16 24Q15 12 25 8" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".65"/></svg>`,
 };
@@ -56,8 +58,8 @@ function kit(g) {
       table: o => {
         const N = V.P.length, S = o.ord || K.range(0, N - 1), b = api.local ? 0 : Math.max(0, S.indexOf(V.me)), now = o.now ?? (V.over ? [] : [V.t]), SEAT = ['', 't', 'lr', 'ltr', 'lttr', 'ltttr', 'llttrr', 'lltttrr', 'llttttrr', 'lltttttrr'][N - 1] ?? 'll' + 't'.repeat(Math.max(1, N - 5)) + 'rr';
         const one = (i, me) => { const [h, x, k = ''] = o.seat(i, me); return `<section class="tb-s ${me ? 'me' : ''} ${now.includes(i) ? 'now' : ''} ${k}" data-p="${i}"><h3><span>${esc(V.P[i])}${me && !api.local && !V.over ? ME : ''}</span>${h || ''}</h3>${x || ''}</section>`; };
-        const G = { l: '', t: '', r: '' }; [...SEAT].forEach((c, k) => G[c] += one(S[(b + k + 1) % N]));
-        return `<div class="tb ${o.k || ''} o${N - 1}"><div class="tb-l">${G.l}</div><div class="tb-t">${G.t}</div><div class="tb-r">${G.r}</div><div class="tb-c">${o.mid || ''}</div><div class="tb-m">${one(S[b], true)}${o.act ? `<div class="tb-a">${o.act}</div>` : ''}</div></div>`;
+        const G = { l: '', t: '', r: '' }; if (o.side) { S.forEach((_, k) => { const i = S[(b + k) % N]; if (i !== S[b]) G[o.side(i)] += one(i); }); if (o.names) { G.l = `<p class="tb-tm">${o.names[0]}</p>` + G.l; G.r = `<p class="tb-tm">${o.names[1]}</p>` + G.r; } } else [...SEAT].forEach((c, k) => G[c] += one(S[(b + k + 1) % N]));
+        return `<div class="tb ${o.k || ''} ${o.side ? 'team' : ''} o${N - 1}"><div class="tb-l">${G.l}</div><div class="tb-t">${G.t}</div><div class="tb-r">${G.r}</div><div class="tb-c">${o.mid || ''}</div><div class="tb-m">${one(S[b], true)}${o.act ? `<div class="tb-a">${o.act}</div>` : ''}</div></div>`;
       },
       // 덮인 더미: 남은 장수만큼 두꺼움
       pile: (n, back = '', o = {}) => `<div class="pk" role="img" aria-label="${o.t || '더미'} ${n}장" style="--n:${Math.min(12, Math.ceil(n / (o.per || 5)))}"><span>${n ? back : ''}</span><b>${o.t || ''} ${n}장</b></div>`,
@@ -75,11 +77,11 @@ function kit(g) {
     skip(G, id) { const i = idx(G, id); if (g.pass?.(G, i)) { G.n++; return; } const M = g.moves(G, i); if (M.length) act(G, i, K.one(M)); },
     view(G, id) {
       const i = idx(G, id), V = { ...g.view(G, i), me: i, t: G.t, P: G.players.map(p => p.name), rd: G.rd, stage: G.stage, n: G.n, over: G.stage === 'over', log: G.log.slice(-(g.logs ?? 3)), quiet: g.quiet };
-      V.k ??= G.rd + G.stage; V.score = g.score?.(G, i); if (V.over) { V.title = G.title; V.rank = G.rank; } return V;
+      V.k ??= G.rd + G.stage; V.score = g.score?.(G, i); if (V.over) { V.title = G.title; V.rank = G.rank; let r = 0; V.fin = { title: G.title, bad: /끝났어요|터졌어요|아무도 못|중 0번/.test(G.title), rank: G.rank?.map(([j, s], k, A) => [K.nm(G, j), s, r = k && A[k - 1][1] === s ? r : k + 1]), ...g.fin?.(G, i) }; } return V;
     },
     html(V, api) {
-      const u = ui(V, api), head = V.over ? `<h2 class="big">${api.esc(V.title)}</h2>${V.rank ? `<table class="tbl">${V.rank.map(([i, s], k) => `<tr><td>${k + 1}</td><td>${u.nm(i)}</td><td>${api.esc(s)}</td></tr>`).join('')}</table>` : ''}` : '';
-      return K.j(head + (V.over && g.final ? g.final(V, u) : g.html(V, u)) + (V.stage === 'end' ? u.btn(V.go || '다음 라운드', { do: 'next', n: V.n }, { k: 'go wide' }) : '')) + log(V);
+      const u = ui(V, api), body = V.over && g.final ? g.final(V, u) : g.html(V, u);
+      return K.j((V.over && !body ? `<h2 class="big">${api.esc(V.title)}</h2>${V.rank ? `<table class="tbl">${V.rank.map(([i, s], k) => `<tr><td>${k + 1}</td><td>${u.nm(i)}</td><td>${api.esc(s)}</td></tr>`).join('')}</table>` : ''}` : body) + (V.stage === 'end' ? u.btn(V.go || '다음 라운드', { do: 'next', n: V.n }, { k: 'go wide' }) : '')) + log(V);
     },
     wire(el, V, api) {
       const m = api.mem, each = (q, f) => el.querySelectorAll(q).forEach(f);

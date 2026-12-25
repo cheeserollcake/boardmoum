@@ -2,7 +2,7 @@
 BOT.dalmuti = {
   delay: () => 850 + B.R(600),
   act(G, i, M, { g }) {
-    const d = G.D[i], h = d.h; if (G.stage === 'rev') return { do: 'rev', y: G.ord.indexOf(i) >= G.N / 2 || B.r() < .1 };
+    const d = G.D[i], h = d.h; if (G.stage === 'pick') return { do: 'pick', k: B.one(G.sp.map((_, k) => k).filter(k => !Object.values(G.pk).includes(k))) }; if (G.stage === 'open') return { do: 'ok' }; if (G.stage === 'rev') return { do: 'rev', y: G.ord.indexOf(i) >= G.N / 2 || B.r() < .1 };
     if (G.stage === 'tax') { const n = G.tax.find(t => t.q === i && !t.back).n, c = r => h.filter(x => x === r).length; return { do: 'back', L: [...h].filter(x => x < 13).sort((a, b) => c(a) - c(b) || b - a).slice(0, 40).sort((a, b) => (c(a) - c(b)) * 2 + (b - a)).slice(0, n) }; }
     const R = [...new Set(h.filter(x => x < 13))].map(r => ({ r, L: h.filter(x => x === r) })), J = h.filter(x => x === 13);
     if (!G.pile) { if (!R.length) return { do: 'play', L: J }; const b = R.length <= 2 ? B.best(R, x => -x.r + x.L.length * .5) : B.best(R, x => x.r + x.L.length * .6, .8); return { do: 'play', L: b.L }; }

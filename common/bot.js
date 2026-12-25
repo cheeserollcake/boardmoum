@@ -32,7 +32,7 @@ const B = window.B = {
 };
 /* 낱말: 연상 사전(assoc.js)으로 힌트를 내고 맞힘 */
 const W = window.W = {
-  n: t => String(t ?? '').normalize('NFC').replace(/\(.+?\)/g, '').replace(/[^가-힣a-z0-9]/gi, '').toLowerCase(),
+  n: t => { const m = W.nm ||= new Map(); let v = m.get(t); if (v === undefined) { v = String(t ?? '').normalize('NFC').replace(/\(.+?\)/g, '').replace(/[^가-힣a-z0-9]/gi, '').toLowerCase(); if (m.size > 9000) m.clear(); m.set(t, v); } return v; },
   key: w => W.map ||= Object.fromEntries(Object.values(ASSOC).map(v => [W.n(v.w), v])),
   get(w) { W.key(); return W.map[W.n(w)] || null; },
   near(w) { const k = W.n(w); return W.get(w) || (k.length > 1 && Object.entries(W.map).find(([a]) => a.length > 1 && (a.includes(k) || k.includes(a)))?.[1]) || null; },
@@ -49,6 +49,14 @@ const W = window.W = {
     if (s < 1 && B.my('r' + h + w) > B.sk(.5, 1.02)) s *= .3;   // 이 연결은 떠올리지 못함
     const o = W.get(h); if (o) { if (o.h.some(x => W.n(x) === W.n(w))) s = Math.max(s, .8); if (e) s = Math.max(s, Math.min(.5, o.h.filter(x => e.h.includes(x)).length * .2)); } return s;
   },
+  /* 낱말끼리의 닮음 0~1: 떠오르는 말들을 견줌. 흔한 말은 가볍게, 드문 말은 무겁게 셈 */
+  sim(h, w) {
+    if (!W.sv) { const A = Object.values(ASSOC), df = {}, vec = {}, hv = {}; A.forEach(e => [e.w, ...e.h].forEach(x => df[x] = (df[x] || 0) + 1)); A.forEach(e => vec[W.n(e.w)] = new Map([[e.w, 1.2], ...e.h.map((x, i) => [x, 1 - i * .07])])); A.forEach(e => [e.w, ...e.h].forEach((x, i) => { const m = hv[x] ||= new Map([[x, 2]]); for (const [t, v] of vec[W.n(e.w)]) m.set(t, (m.get(t) || 0) + v * (i ? .8 : 1)); })); W.sv = { df, vec, hv }; }
+    const { df, vec, hv } = W.sv, nh = W.n(h), nw = W.n(w), nk = W.sv.nk ||= Object.fromEntries(Object.keys(hv).map(k => [W.n(k), k])), a = hv[nk[nh]], b = vec[nw], grp = W.sv.grp ||= Object.fromEntries(Object.entries(GROUP).map(([k, L]) => [W.n(k), new Set(L.map(W.n))])), gs = grp[nh]?.has(nw) ? .4 : 0; if (!a || !b) return gs || W.get(w) ? W.rel(h, w) * .5 : 0;
+    a.len ??= [...a].reduce((x, [t, v]) => x + v * v / Math.log(1.5 + (df[t] || 1)), 0); let s = 0, y = 0; for (const [t, v] of b) { const id = 1 / Math.log(1.5 + df[t]); y += v * v * id; if (a.has(t)) s += v * a.get(t) * id; } return Math.max(gs, s / Math.sqrt(a.len * y));
+  },
+  // 낱말들과 조금이라도 이어지는 말 모두
+  hintsAll(ws) { W.sim('종', '종'); const { vec, hv } = W.sv, rev = W.sv.rev ||= (() => { const o = {}; for (const h in hv) for (const t of hv[h].keys()) (o[t] ||= []).push(h); return o; })(); return [...new Set([...Object.keys(GROUP), ...ws.flatMap(w => [...(vec[W.n(w)]?.keys() || [])].flatMap(t => rev[t] || []))])]; },
   rank: (hs, pool) => pool.map(w => [w, B.sum(hs.map(h => W.rel(h, w))) + (B.my('k' + w + hs) - .5) * B.sk(.7, .06)]).sort((a, b) => b[1] - a[1]),
   same: (a, b) => { const x = W.n(a), y = W.n(b); return !!x && !!y && (x === y || (Math.min(x.length, y.length) > 1 && (x.includes(y) || y.includes(x)))); },
   fill: ['좋아하다', '자주보다', '재미있다', '신기하다', '유명하다', '어린이', '우리집', '여행', '친구', '텔레비전', '크다', '작다'],

@@ -23,7 +23,7 @@ document.body.classList.add('b-chickenchacha');
 kit({
   lib: { goal },
   key: 'chickenchacha', title: '치킨차차', min: 2, max: 4, open: true,
-  rules: ['가운데에 그림 12장이 엎어져 있고, 둘레에는 같은 그림이 그려진 길 24칸이 있어요.', '차례가 되면 내 닭 바로 앞 칸의 그림이 무엇인지 보고, 같은 그림을 가운데에서 찾아 뒤집어요.', '맞으면 한 칸 나아가고 계속해요. 틀리면 다시 엎고 다음 사람 차례예요.', '바로 앞에 다른 닭이 있으면, 그 닭들을 넘어 처음 나오는 빈칸의 그림을 찾아야 해요. 찾으면 뛰어넘으면서 그 닭들의 꽁지깃을 모두 가져와요.', '모든 꽁지깃을 모은 사람이 이겨요.'],
+  rules: ['가운데에 그림 12장이 엎어져 있고, 둘레에는 같은 그림이 그려진 길 24칸이 있어요.', '차례가 되면 내 닭 바로 앞 칸의 그림이 무엇인지 보고, 같은 그림을 가운데에서 찾아 뒤집어요.', '맞으면 한 칸 나아가고 계속해요. 틀리면 다시 엎고 다음 사람 차례예요. 뒤집은 카드를 한 번 더 누르면 엎어져요.', '바로 앞에 다른 닭이 있으면, 그 닭들을 넘어 처음 나오는 빈칸의 그림을 찾아야 해요. 찾으면 뛰어넘으면서 그 닭들의 꽁지깃을 모두 가져와요.', '모든 꽁지깃을 모은 사람이 이겨요.'],
   setup(G) { G.F = shuffle(K.range(0, 11)); G.W = [...shuffle(K.range(0, 11)), ...shuffle(K.range(0, 11))]; G.D.forEach((d, i) => { d.p = Math.floor(LEN / G.N) * i; d.f = [i]; }); G.up = null; G.stage = 'play'; },
   todo: G => [G.t], moves: (G, i) => G.up ? [{ do: 'ok' }] : [{ do: 'flip', x: K.R(3) ? G.F.indexOf(G.W[goal(G, i).p]) : K.R(12) }],
   act(G, i, a) {
@@ -35,12 +35,12 @@ kit({
   view: G => ({ W: G.W, D: G.D.map(d => [d.p, d.f]), up: G.up ? { ...G.up, z: G.F[G.up.x] } : null, go2: G.stage === 'play' ? goal(G, G.t)?.p : -1 }),
   html(V, u) {
     const N = V.W.length, xy = (p, r) => { const a = -Math.PI / 2 + p * 2 * Math.PI / N; return [50 + r * Math.cos(a), 50 + r * Math.sin(a), p * 360 / N]; };
-    const eggs = V.W.map((z, p) => { const [x, y, a] = xy(p, 43); return `<span class="cc-e ${p === V.go2 && !V.up ? 'aim' : ''}" style="left:${x}%;top:${y}%;--a:${a}deg" role="img" aria-label="${ZN[z]} 알">${pic(z)}</span>`; }).join('');
-    const hens = V.D.map(([p, f], i) => { const [x, y] = xy(p, 43); return `<span class="cc-k" style="left:${x}%;top:${y}%" role="img" aria-label="${u.nm(i)} 님의 닭, 꽁지깃 ${f.length}개">${hen(i, f, x > 50)}<b>${u.nm(i)}</b></span>`; }).join('');
-    const yard = K.times(12, x => { const o = V.up?.x === x; return `<button class="cc-t ${o ? 'up' : ''}" ${V.mine && !V.up ? `data-a="${K.J({ do: 'flip', x })}"` : 'disabled'} aria-label="${x + 1}번 마당 타일${o ? `, ${ZN[V.up.z]}` : ''}">${o ? pic(V.up.z) : '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M12 44q4-14 6 0M26 40q4-16 7 0M42 44q4-14 6 0M18 24q4-14 6 0M36 22q4-14 6 0" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round"/></svg>'}</button>`; }).join('');
-    const mid = `<div class="cc-b">${eggs}<div class="cc-y">${yard}</div>${hens}</div>` + (V.over ? '' : u.msg(V.up ? V.up.hit ? '맞았어요!' : '다른 그림이에요' : u.mineT(), V.up ? V.up.hit ? '한 칸 나아가고 한 번 더 뒤집어요.' : '그림과 자리를 잘 기억해 둬요.' : `빨간 테두리 알과 같은 그림(<b>${ZN[V.W[V.go2]] || ''}</b>)을 마당에서 찾아요.`));
+    const eggs = V.W.map((z, p) => { const [x, y, a] = xy(p, 43); return `<span data-cell="${p}" class="cc-e ${p === V.go2 && !V.up ? 'aim' : ''}" style="left:${x}%;top:${y}%;--a:${a}deg" role="img" aria-label="${ZN[z]} 알">${pic(z)}</span>`; }).join('');
+    const hens = V.D.map(([p, f], i) => { const [x, y] = xy(p, 43); return `<span class="cc-k" data-w="${i}" data-at="${p}" style="left:${x}%;top:${y}%" role="img" aria-label="${u.nm(i)} 님의 닭, 꽁지깃 ${f.length}개">${hen(i, f, x > 50)}<b>${u.nm(i)}</b></span>`; }).join('');
+    const yard = K.times(12, x => { const o = V.up?.x === x; return `<button data-turn="${o ? 1 : 0}" class="cc-t ${o ? 'up' : ''}" ${V.mine && (!V.up || o) ? `data-a="${K.J(o ? { do: 'ok' } : { do: 'flip', x })}"` : 'disabled'} aria-label="${x + 1}번 마당 타일${o ? `, ${ZN[V.up.z]}` : ''}">${o ? pic(V.up.z) : '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M12 44q4-14 6 0M26 40q4-16 7 0M42 44q4-14 6 0M18 24q4-14 6 0M36 22q4-14 6 0" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round"/></svg>'}</button>`; }).join('');
+    const mid = `<div class="cc-b" data-loop="${N}">${eggs}<div class="cc-y">${yard}</div>${hens}</div>` + (V.over ? '' : u.msg(V.up ? V.up.hit ? '맞았어요!' : '다른 그림이에요' : u.mineT(), V.up ? V.up.hit ? V.mine ? '이 카드를 다시 눌러 엎고, 다음 카드를 뒤집어요.' : '한 칸 나아가고 한 번 더 뒤집어요.' : V.mine ? '그림과 자리를 기억하고, 이 카드를 다시 눌러 엎으면 다음 차례예요.' : '그림과 자리를 잘 기억해 둬요.' : `빨간 테두리 알과 같은 그림(<b>${ZN[V.W[V.go2]] || ''}</b>)을 마당에서 찾아요.`));
     const seat = (i, me) => [`<em>꽁지깃 ${V.D[i][1].length}</em>`, `<div class="cc-f">${V.D[i][1].map(k => `<svg viewBox="0 0 20 40" aria-hidden="true"><path d="M10 39Q-3 20 10 1Q23 20 10 39z" fill="${HC[k]}"/><path d="M10 39V8" stroke="#fff" stroke-width="1.500" opacity=".7"/></svg>`).join('')}</div>`, V.D[i][1].length ? '' : 'dim'];
-    return u.table({ k: 'cc', seat, mid, act: V.up && V.mine ? u.btn(V.up.hit ? '계속하기' : '엎고 차례 넘기기', { do: 'ok' }, { k: 'go wide' }) : '' });
+    return u.table({ k: 'cc', seat, mid });
   },
 });
 }

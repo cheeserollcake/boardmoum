@@ -2,7 +2,8 @@
 {
 const S = ['김반장', '박체육', '이과학', '최미술', '정음악', '한사서'], W = ['황금 트로피', '학급 저금통', '방송 마이크', '마술 모자', '보물 지도', '비밀 일기장'], P = ['과학실', '음악실', '미술실', '도서관', '교실', '급식실', '체육관', '보건실', '운동장'];
 const ALL = [...S, ...W, ...P], dist = (a, b) => Math.abs((a / 3 | 0) - (b / 3 | 0)) + Math.abs(a % 3 - b % 3), SECRET = { 0: 8, 8: 0, 2: 6, 6: 2 };
-const begin = (G, i) => { G.t = i; G.dice = [1 + K.R(6), 1 + K.R(6)]; G.stage = 'move'; G.ask = null; }, can = (G, i) => { const s = Math.max(1, Math.floor(K.sum(G.dice) / 3)), p = G.D[i].p; return K.range(0, 8).filter(r => r !== p && (p < 0 || dist(p, r) <= s || SECRET[p] === r)); };
+const SCC = ['#d8354f', '#2f6fd0', '#2f9e4f', '#e09b00', '#7a4fc4', '#0f8f98'];
+const begin = (G, i) => { G.t = i; G.dice = [1 + K.R(6), 1 + K.R(6)]; G.rk = K.rk(); G.stage = 'move'; G.ask = null; }, can = (G, i) => { const s = Math.max(1, Math.floor(K.sum(G.dice) / 3)), p = G.D[i].p; return K.range(0, 8).filter(r => r !== p && (p < 0 || dist(p, r) <= s || SECRET[p] === r)); };
 const pass = G => { const t = K.next(G, G.t, j => !G.D[j].out); if (t < 0) return K.win(G, '아무도 못 맞혔어요!'); begin(G, t); };
 kit({
   lib: { can },
@@ -20,14 +21,14 @@ kit({
     if (['move', 'done'].includes(G.stage) && a.do === 'solve') { if (!(a.s >= 0 && a.s < 6 && a.w >= 6 && a.w < 12 && a.r >= 12 && a.r < 21)) return '세 가지를 모두 골라요.'; if ([a.s, a.w, a.r].every((x, k) => x === G.ans[k])) K.win(G, `${nm} 님이 사건을 해결했어요!`); else { d.out = true; K.say(G, `${nm} 님의 마지막 추리가 틀렸어요.`); d.note = ''; pass(G); } return true; }
     if (G.stage === 'done' && a.do === 'end') { d.note = ''; pass(G); return true; }
   },
-  view: (G, i) => ({ h: G.D[i].h, mk2: G.D[i].mk, note: G.D[i].note, dice: G.dice, go2: G.stage === 'move' && G.t === i ? can(G, i) : [], at: G.D.map(d => d.p), O: G.D.map(d => d.out), ask: G.ask, who: G.who, ans: G.stage === 'over' ? G.ans : null }),
+  view: (G, i) => ({ h: G.D[i].h, mk2: G.D[i].mk, note: G.D[i].note, dice: G.dice, rk: G.rk, go2: G.stage === 'move' && G.t === i ? can(G, i) : [], at: G.D.map(d => d.p), O: G.D.map(d => d.out), ask: G.ask, who: G.who, ans: G.stage === 'over' ? G.ans : null }),
   html(V, u) {
-    const m = u.m, MK = ['', '✕', '?', '○', '✕'], map = `<div class="school">${P.map((p, r) => { const can = V.go2.includes(r); return `<button ${can ? `data-a="${K.J({ do: 'go', r })}"` : 'disabled'} class="${can ? 'can' : ''}"><b>${p}</b><small>${V.at.map((x, i) => x === r ? u.nm(i) : '').filter(Boolean).join(', ')}</small></button>`; }).join('')}</div>`;
+    const m = u.m, MK = ['', '✕', '?', '○', '✕'], map = `<div class="sch-k">${V.P.map((_, i) => `<span data-p="${i}">${V.at[i] < 0 ? K.wk(K.pawn(SCC[i], ''), i, -1) : K.pawn(SCC[i], '')}${u.nm(i)}</span>`).join('')}</div><div class="school">${P.map((p, r) => { const can = V.go2.includes(r); return `<button ${can ? `data-a="${K.J({ do: 'go', r })}"` : 'disabled'} data-cell="${r}" class="${can ? 'can' : ''}"><b>${p}</b><span class="sch-w">${V.at.map((x, i) => x === r ? K.wk(K.pawn(SCC[i], u.nm(i)), i, r, 'data-grid="3"') : '').join('')}</span></button>`; }).join('')}</div>`;
     if (V.ans) return u.box('정답', `<p class="big">${S[V.ans[0]]} · ${W[V.ans[1] - 6]} · ${P[V.ans[2] - 12]}</p>`) + map;
     const book = u.box('추리 수첩 (나만 보여요)', [['누가', 0, 6], ['무엇을', 6, 12], ['어디에', 12, 21]].map(([t, a, b]) => `<p class="mini">${t}</p><div class="book">${K.range(a, b - 1).map(x => `<button data-a="${K.J({ do: 'mark', x })}" ${V.mk2[x] === 4 ? 'disabled' : ''} class="m${V.mk2[x] || 0}"><b>${MK[V.mk2[x] || 0]}</b>${ALL[x]}${V.h.includes(x) ? '<small>내 카드</small>' : ''}</button>`).join('')}</div>`).join(''));
     const pick = (L, k, off) => u.row(L.map((t, x) => u.sel(t, { [k]: x + off }, m[k] === x + off))), solve = m.solve ? u.box('마지막 추리 (틀리면 탈락!)', `${pick(S, 's', 0)}<br>${pick(W, 'w', 6)}<br>${pick(P, 'r', 12)}<div class="act" style="margin-top:10px">${u.btn('이게 정답이야!', { do: 'solve', s: m.s, w: m.w, r: m.r }, { dis: m.s == null || m.w == null || m.r == null })}${u.sel('취소', { solve: false }, false)}</div>`) : u.sel('마지막 추리 하기', { solve: true }, false);
     let x = u.turn(V.O[V.me] ? '나는 탈락했어요. 카드만 보여 줘요.' : ''); const note = V.note ? `<div class="tip"><b>${u.esc(V.note)}</b></div>` : '';
-    if (V.stage === 'move') x += u.row(V.dice.map(d => u.die(d))) + (V.mine ? `<p>갈 장소를 눌러요.</p>` : '') + map + (V.mine ? solve : '');
+    if (V.stage === 'move') x += `<div class="kr" data-dice="${V.rk}" data-by="${V.t}">${V.dice.map(d => u.die(d)).join('')}</div>` + (V.mine ? `<p>갈 장소를 눌러요.</p>` : '') + map + (V.mine ? solve : '');
     else if (V.stage === 'ask') x += map + (V.mine ? `<h3>${P[V.at[V.me]]}에서 추리해요</h3><p>누가?</p>${pick(S, 's', 0)}<p>무엇을?</p>${pick(W, 'w', 6)}${u.btn('추리하기', { do: 'ask', s: m.s, w: m.w }, { k: 'go wide', dis: m.s == null || m.w == null })}` : '');
     else if (V.stage === 'show') x = V.mine ? `<h2>${u.nm(V.t)} 님에게 보여 줄 카드</h2><p>한 장만 골라요. ${u.nm(V.t)} 님만 볼 수 있어요.</p>${u.row(V.ask.filter(y => V.h.includes(y)).map(y => u.c(ALL[y], { k: 'w big', c: 'b', a: { do: 'show', x: y } })))}` : `<h2>${u.nm(V.who)} 님이 보여 줄 카드를 고르고 있어요</h2><p>${V.ask.map(y => ALL[y]).join(' · ')}</p>`;
     else x += V.mine ? note + `<div class="act">${u.btn('차례 끝내기', { do: 'end' })}</div>` + solve : map;

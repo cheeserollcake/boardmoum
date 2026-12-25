@@ -37,18 +37,19 @@ kit({
   html(V, u) {
     const m = u.m, st = V.stage, me = V.my, op = 1 - me, isE = V.e[me] === V.me, G = m.g || [];
     const tok = (t) => `<span class="dc-tk">${K.times(2, k => `<i class="w ${k < V.S[t].cut ? 'on' : ''}"></i>`).join('')}${K.times(2, k => `<i class="b ${k < V.S[t].miss ? 'on' : ''}"></i>`).join('')}</span>`;
+    const TEAM = { side: i => V.team[i] === me ? 'l' : 'r', names: [`${TN[me]} 팀 (우리)`, `${TN[op]} 팀 (상대)`] };   // 우리 팀은 왼쪽, 상대 팀은 오른쪽에 모여 앉음
     const seat = (i, mine) => [`<em>${TN[V.team[i]]} 팀</em>${V.e.includes(i) && !V.over ? '<small class="dc-e">암호원</small>' : ''}`, st === 'look' ? `<small>${V.seen.includes(i) ? '확인했어요' : '보고 있어요'}</small>` : '', 'dc' + V.team[i]];
     // 단어 화면(우리 팀) + 번호마다 모인 힌트
     const board = t => `<div class="dc-w t${t}"><h4>${TN[t]} 팀 ${t === me && !V.over ? '(우리)' : ''} ${tok(t)}</h4><div class="dc-g">${[1, 2, 3, 4].map(n => `<div><b class="dc-no">${n}</b><strong class="${V.W[t] ? 'lit' : ''}">${V.W[t] ? u.esc(V.W[t][n - 1]) : '？'}</strong><ul>${V.H[t].map((h, r) => { const k = h.c.indexOf(n); return k < 0 ? '' : `<li>${u.esc(h.clue[k])}</li>`; }).join('')}</ul></div>`).join('')}</div></div>`;
     const cards = L => `<div class="dc-c">${L.map(n => `<b>${n}</b>`).join('<i>-</i>')}</div>`;
-    if (V.over) return u.table({ k: 'dc', seat, mid: board(0) + board(1) });
+    if (V.over) return u.table({ ...TEAM, k: 'dc', seat, mid: board(0) + board(1) });
     let mid = '', act = '';
     if (st === 'clue') { mid = u.msg(V.mine ? '암호를 보고 힌트를 써요' : V.did[me] ? '힌트를 보냈어요' : `${u.nm(V.e[me])} 님이 힌트를 쓰고 있어요`, V.mine ? '우리 팀만 알 수 있고, 상대는 모르게!' : '두 팀의 암호원이 모두 쓰면 넘어가요.'); if (V.mine) act = `<div class="dc-cl">${cards(V.code)}<form data-f="${K.J({ do: 'clue', a: '$a', b: '$b', c: '$c' })}">${['a', 'b', 'c'].map((k, j) => u.input(k, `<b class="dc-no">${V.code[j]}</b> ${u.esc(V.W[me][V.code[j] - 1])}`, { max: 20 })).join('')}<button class="btn go wide">힌트 보내기</button></form></div>`; }
     else if (st === 'guess') {
       const our = V.tt === me; mid = `<div class="dc-n t${V.tt}"><small>${TN[V.tt]} 팀 · ${u.nm(V.e[V.tt])} 님의 힌트</small>${V.clue.map((c, k) => `<p><b>${'①②③'[k]}</b> ${u.esc(c)}</p>`).join('')}</div>` + u.msg(our ? isE ? '짝이 맞히는 중이에요' : V.mine ? '우리 암호를 맞혀요' : '답을 정했어요' : V.cutD === 'skip' ? '첫 라운드에는 가로채기가 없어요' : V.mine ? '상대 암호를 가로채요!' : '가로채기를 정했어요', isE && our ? '표정을 들키지 않게 조심해요!' : V.mine ? '팀끼리 이야기해서 정하고, 한 사람이 눌러요.' : '두 팀이 모두 정하면 공개해요.') + (isE && our ? cards(V.code) : '');
       if (V.mine) act = `<div class="dc-p">${V.clue.map((c, k) => `<div><span>${'①②③'[k]} ${u.esc(c)}</span>${[1, 2, 3, 4].map(n => { const g = [0, 1, 2].map(j => G[j] ?? null); const z = g.map((x, j) => j === k ? x === n ? null : n : x === n ? null : x); return `<button class="pill" aria-pressed="${g[k] === n}" data-s="${K.J({ g: z })}">${n}${our ? `<small>${u.esc(V.W[me][n - 1])}</small>` : ''}</button>`; }).join('')}</div>`).join('')}</div>${u.btn(our ? '이 암호로 정하기' : '이 암호로 가로채기', { do: 'guess', c: G }, { k: 'go wide', dis: G.length !== 3 || G.some(x => !x) })}`;
     } else { const r = V.res || V.H[V.tt].at(-1); mid = `<div class="dc-n t${V.tt}"><small>${TN[V.tt]} 팀의 암호</small>${cards(r.c)}<p>짝의 답 ${r.own.join('-')} ${r.ok ? '○ 통했어요' : '✕ 실수 토큰'}</p>${r.cut ? `<p>상대의 답 ${r.cut.join('-')} ${r.hit ? '○ 가로챘어요!' : '✕ 못 가로챘어요'}</p>` : ''}</div>`; if (st === 'look') act = V.mine ? u.btn('확인했어요', { do: 'seen' }, { k: 'go wide' }) : '<p>모두 확인하면 넘어가요.</p>'; }
-    return u.table({ k: 'dc', seat, mid: mid + `<div class="dc-b">${board(me)}${board(op)}</div>`, act, now: [] });
+    return u.table({ ...TEAM, k: 'dc', seat, mid: mid + `<div class="dc-b">${board(me)}${board(op)}</div>`, act, now: [] });
   },
 });
 }
