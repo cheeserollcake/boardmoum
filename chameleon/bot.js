@@ -1,5 +1,6 @@
 /* 컴퓨터 상대 - 카멜레온: 아는 사람은 너무 쉽지 않은 힌트를, 카멜레온은 앞의 힌트로 짐작해 그럴듯한 말을 냄 */
 BOT.chameleon = {
+  words: 1,
   delay: G => G.stage === 'clue' ? 3500 + B.R(2500) : G.stage === 'vote' ? 2500 + B.R(3000) : 1500 + B.R(1000),
   act(G, i, M, { id }) {
     if (G.stage === 'look') return { do: 'seen' }; const said = G.clues.map(c => c[1]), okH = h => !G.words.some(w => W.n(w) === W.n(h)) && !said.some(c => W.n(c) === W.n(h)), guess = () => said.length ? W.rank(said, G.words)[0][0] : B.one(G.words);

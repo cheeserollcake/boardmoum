@@ -1,5 +1,6 @@
 /* 컴퓨터 상대 - 스페이스크루: 임무 주인이 임무 카드를 따도록 높은 카드와 낮은 카드를 나눠 냄 */
 BOT.spacecrew = {
+  co: 1,
   delay: G => G.stage === 'job' ? 1500 : 1700 + B.R(900),
   act(G, i, M, { g }) {
     const { legal, canSay, col, num } = g.lib, h = G.D[i].h, job = x => G.J.find(j => j.x === x && !j.ok);

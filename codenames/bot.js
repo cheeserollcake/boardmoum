@@ -1,5 +1,6 @@
 /* 컴퓨터 상대 - 코드네임: 팀장은 우리 단어만 묶는 힌트를, 팀원은 힌트와 가장 가까운 단어를 고름 */
 BOT.codenames = {
+  words: 1,
   delay: G => G.stage === 'team' ? 900 : G.stage === 'clue' ? 4500 + B.R(3000) : 2000 + B.R(1200),
   act(G, i, M, { id, g }) {
     const L = g.lib, my = G.team[id]; if (G.stage === 'team') return { do: 'go', v: L.plan(G) }; const nm = G.words.map(w => answersOf(w)[0]), on = B.range(0, 24).filter(k => !G.open[k]);

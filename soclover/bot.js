@@ -1,5 +1,6 @@
 /* 컴퓨터 상대 - 쏘클로버: 두 낱말에 함께 닿는 힌트를 쓰고, 힌트에 가장 잘 맞는 배치를 찾음 */
 BOT.soclover = {
+  words: 1,
   delay: G => G.stage === 'write' ? 6000 + B.R(8000) : 2200 + B.R(1200),
   act(G, i, M, { id, g }) {
     const { face, solvers, sign } = g.lib;
@@ -14,6 +15,6 @@ BOT.soclover = {
     }
     if (M.wait-- > 0) return null; const bots = S.filter(p => p.startsWith('com')), lead = bots[0] === id;
     if (lead) for (const [s, c, r] of M.plan) { if (G.slot[s] === null && !G.slot.includes(c)) return { do: 'put', c, s }; if ((!human || !M.done) && G.slot[s] === c && G.rots[c] !== r) return { do: 'rot', c }; if (!human && G.slot[s] !== c) return { do: 'put', c, s }; }
-    if (lead) M.done = key; if (G.slot.includes(null)) return null; const ok = M.plan.every(([s, c, r]) => G.slot[s] === c && G.rots[c] === r); if (human && !S.some(p => !p.startsWith('com') && G.oks.includes(p))) return null; if (!human && !ok) return null; return { do: 'check', v: sign(G) };   // 사람이 있으면 사람이 확인한 뒤에 따라 누름
+    if (lead) M.done = key; if (G.slot.includes(null)) return null; const ok = M.plan.every(([s, c, r]) => G.slot[s] === c && G.rots[c] === r); if (human && !S.some(p => !p.startsWith('com') && G.oks.includes(p))) return null; if (!human && (lead ? !ok : !G.oks.includes(bots[0]))) return null; return { do: 'check', v: sign(G) };   // 사람이 있으면 사람이 확인한 뒤에 따라 누름
   },
 };

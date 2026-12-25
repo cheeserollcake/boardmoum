@@ -61,9 +61,10 @@ const A = `바나나 병아리 레몬 참외 해바라기 개나리 유치원버
 눈 귀 손 발 콧구멍 팔 다리
 춤추기 웃기 노래부르기 박수 점프 소리지르기 콧노래`.split('\n').map(l => l.split(' '));
 BOT.jinxo = {
+  words: 1,
   delay: G => G.stage === 'write' ? 5000 + B.R(8000) : 2500,
   act(G, i) {
-    if (G.stage === 'check') return { do: 'done' }; const d = G.D[i], L = A[G.T[G.q]] || W.fill, has = d.b.filter(Boolean).map(W.n), t = []; while (t.length < 3) { const c = [...L, ...W.fill].filter(x => !t.includes(x) && !has.includes(W.n(x))); t.push(B.odds(c, x => Math.max(.4, 7 - c.indexOf(x)))); }
+    if (G.stage === 'check') return { do: 'done' }; const d = G.D[i], L = A[G.T[G.q]] || W.fill, has = d.b.filter(Boolean).map(W.n), t = []; while (t.length < 3) { const c = [...L, ...W.fill].filter(x => !t.includes(x) && !has.includes(W.n(x))); t.push(B.odds(c, x => Math.pow(Math.max(.4, 7 - c.indexOf(x)), B.sk(.1, 2.4)) * (.25 + B.my('j' + G.T[G.q] + x) * 1.5))); }
     const e = d.b.flatMap((x, k) => x ? [] : [k]), row = [0, 3, 6].find(r => [0, 1, 2].every(k => e.includes(r + k))); return { do: 'put', k: row != null && B.r() < .6 ? [row, row + 1, row + 2] : shuffle(e).slice(0, 3), t0: t[0], t1: t[1], t2: t[2] };
   },
 };

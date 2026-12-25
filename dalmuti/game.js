@@ -1,0 +1,59 @@
+/* 달무티: 신분이 돌고 도는 카드 게임. 숫자가 작을수록 높은 카드 */
+{
+const TT = N => ['달무티', '총리대신', ...['상인', '기술자', '농부', '광대'].slice(0, N - 4), '소작농', '농노'];
+const JOB = ['', '달무티', '대주교', '시종장', '남작부인', '수녀원장', '기사', '재봉사', '석공', '요리사', '양치기', '광부', '농노', '어릿광대'];
+const rankOf = L => { const r = L.filter(x => x < 13); return r.length ? r[0] : 13; }, same = L => new Set(L.filter(x => x < 13)).size <= 1;
+const ok = (G, L) => L.length > 0 && same(L) && (!G.pile || L.length === G.pile.c.length && rankOf(L) < G.pile.r);
+const on = (G, i) => G.D[i].h.length > 0, take = (d, L) => L.forEach(x => d.h.splice(d.h.indexOf(x), 1)), srt = d => d.h.sort((a, b) => a - b);
+const after = (G, i, f) => { const k = G.ord.indexOf(i); for (let s = 1; s <= G.N; s++) { const j = G.ord[(k + s) % G.N]; if (f(j)) return j; } return -1; };
+function deal(G) {
+  const d = shuffle([...K.range(1, 12).flatMap(n => Array(n).fill(n)), 13, 13]); G.D.forEach(p => { p.h = []; p.gave = null; p.pass = false; }); d.forEach((x, k) => G.D[G.ord[k % G.N]].h.push(x)); G.D.forEach(srt); G.pile = null; G.out = []; G.rev = null;
+  const j = G.D.findIndex(p => p.h.filter(x => x === 13).length === 2); if (j >= 0) { G.stage = 'rev'; G.t = j; } else tax(G);
+}
+function tax(G) {                                         // 낮은 신분이 가장 좋은 카드를 바침
+  const [a, b] = G.ord, y = G.ord[G.N - 2], z = G.ord[G.N - 1]; G.tax = [[z, a, 2], [y, b, 1]].map(([p, q, n]) => { const L = G.D[p].h.filter(x => x < 13).slice(0, n); take(G.D[p], L); G.D[q].h.push(...L); srt(G.D[q]); return { p, q, n, L, back: null }; }); G.stage = 'tax';
+}
+function start(G) { G.stage = 'play'; G.t = G.ord[0]; G.pile = null; }
+kit({
+  lib: { ok, rankOf, on },
+  key: 'dalmuti', title: '달무티', min: 4, max: 8, logs: 3,
+  rules: ['1부터 12까지, 숫자만큼 카드가 있어요. 1은 1장, 12는 12장! 숫자가 작을수록 높은 카드예요. 어릿광대 2장은 아무 숫자로나 함께 낼 수 있고, 혼자 내면 13이에요.', '모두 카드를 나눠 가져요. 앉은 순서가 신분이에요. 첫 자리가 달무티, 마지막 자리가 농노예요.', '세금: 농노는 가장 좋은 카드 2장을 달무티에게, 소작농은 1장을 총리대신에게 바쳐요. 받은 사람은 아무 카드나 같은 수만큼 돌려줘요.', '혁명: 어릿광대 2장을 모두 가진 사람은 혁명을 외칠 수 있어요. 그러면 세금이 없어요. 농노가 외치면 대혁명! 신분이 모두 거꾸로 바뀌어요.', '달무티부터 시작해요. 같은 숫자 카드를 몇 장이든 내면, 다음 사람은 같은 장수로 더 작은 숫자를 내거나 넘겨요. 넘겼어도 다시 차례가 오면 낼 수 있어요.', '모두 넘기면 마지막에 낸 사람이 새로 시작해요. 카드를 먼저 다 낸 순서대로 다음 라운드의 신분이 정해져요!', '라운드마다 높은 신분일수록 점수를 많이 받아요. 정한 라운드가 끝나면 점수가 가장 높은 사람이 이겨요. (점수는 승부를 가리려고 더한 규칙이에요)'],
+  options: [{ key: 'rounds', label: '라운드', values: [[2, '2라운드'], [3, '3라운드'], [5, '5라운드']], def: 3 }],
+  setup(G) { G.ord = shuffle(K.range(0, G.N - 1)); G.D.forEach(d => d.pts = 0); K.say(G, '제비를 뽑아 첫 신분을 정했어요.'); deal(G); },
+  next(G) { if (G.rd >= G.cfg.rounds) return K.finish(G, G.D.map(d => d.pts), { tie: G.D.map((_, i) => -G.ord.indexOf(i)) }); G.rd++; deal(G); },
+  todo: G => G.stage === 'tax' ? G.tax.filter(t => !t.back).map(t => t.q) : [G.t],
+  moves(G, i) {
+    if (G.stage === 'rev') return [{ do: 'rev', y: true }, { do: 'rev', y: false }]; if (G.stage === 'tax') return [{ do: 'back', L: G.D[i].h.slice(-G.tax.find(t => t.q === i).n) }];
+    const h = G.D[i].h, R = [...new Set(h)], M = []; for (const r of R) { const L = h.filter(x => x === r); (G.pile ? [G.pile.c.length] : K.range(1, L.length)).forEach(n => { if (L.length >= n && ok(G, L.slice(0, n))) M.push({ do: 'play', L: L.slice(0, n) }); }); } return G.pile ? [...M, { do: 'pass' }] : M;
+  },
+  act(G, i, a) {
+    const d = G.D[i], nm = K.nm(G, i), has = L => Array.isArray(L) && L.every(x => L.filter(y => y === x).length <= d.h.filter(y => y === x).length);
+    if (G.stage === 'rev') { if (a.do !== 'rev') return false; if (!a.y) { tax(G); return true; } if (G.ord[G.N - 1] === i) { G.ord.reverse(); G.rev = '대혁명'; K.say(G, `${nm} 님의 대혁명! 신분이 모두 거꾸로 바뀌었어요!`); } else { G.rev = '혁명'; K.say(G, `${nm} 님이 혁명을 일으켰어요! 이번에는 세금이 없어요.`); } start(G); return true; }
+    if (G.stage === 'tax') { const t = G.tax.find(x => x.q === i && !x.back); if (a.do !== 'back' || !t || !has(a.L) || a.L.length !== t.n) return `돌려줄 카드를 ${t.n}장 골라요.`; take(d, a.L); G.D[t.p].h.push(...a.L); srt(G.D[t.p]); t.back = a.L; if (G.tax.every(x => x.back)) { K.say(G, '세금을 주고받았어요.'); start(G); } return true; }
+    if (a.do === 'pass') { if (!G.pile) return '새로 시작할 때는 카드를 내야 해요.'; d.pass = true; }
+    else { if (a.do !== 'play' || !has(a.L)) return false; if (!same(a.L)) return '같은 숫자끼리만 낼 수 있어요.'; if (!ok(G, a.L)) return G.pile ? `${G.pile.c.length}장으로 ${G.pile.r}보다 작은 숫자를 내야 해요.` : false; take(d, a.L); G.pile = { c: a.L, r: rankOf(a.L), i }; G.D.forEach(x => x.pass = false); if (!d.h.length) { G.out.push(i); K.say(G, `${nm} 님이 카드를 모두 냈어요! (${G.out.length}등)`); } }
+    if (G.out.length >= G.N - 1) { G.out.push(G.ord.find(j => on(G, j))); G.ord = [...G.out]; G.got = G.D.map((_, j) => G.N - 1 - G.ord.indexOf(j)); G.D.forEach((x, j) => x.pts += G.got[j]); G.stage = 'end'; return true; }
+    const n = after(G, i, j => on(G, j) || j === G.pile.i), j = n === G.pile.i ? n : -1;
+    if (j >= 0) { G.pile = null; G.D.forEach(x => x.pass = false); G.t = on(G, j) ? j : after(G, j, k => on(G, k)); } else G.t = n; return true;
+  },
+  score: G => ({ label: `${G.rd}/${G.cfg.rounds}라운드`, each: G.D.map((d, i) => [K.nm(G, i), d.pts]) }),
+  view(G, i) { const t = G.stage === 'tax' && G.tax.find(x => x.q === i || x.p === i); return { h: G.D[i].h, ct: G.D.map(d => d.h.length), pass: G.D.map(d => d.pass), S: G.D.map(d => d.pts), ord: G.ord, pile: G.pile, out: G.out, tax: t ? { ...t, L: t.L, back: null } : null, rev: G.rev, got: G.stage === 'end' ? G.got : null, mk: [i, G.rd, G.stage, G.stage === 'tax' ? '' : G.n].join('|'), go: G.rd >= G.cfg.rounds ? '최종 결과 보기' : '새 신분으로 다음 라운드' }; },
+  html(V, u) {
+    const m = u.m, st = V.stage, end = st === 'end', T = TT(V.P.length), S = m.L || [], cards = S.map(k => V.h[k]).filter(x => x), me = V.me;
+    const seat = (i, mine) => { const r = V.ord.indexOf(i), o = V.out.indexOf(i); return [`<em>${T[r]}</em><small>${V.S[i]}점${end ? ` (+${V.got[i]})` : ''}</small>`, `<div class="dl-s">${hat(r, V.P.length)}${end || V.over ? '' : o >= 0 ? `<b>${o + 1}등으로 끝!</b>` : `<span class="dl-n">${dl(0)}<b>${V.ct[i]}장</b></span>${V.pass[i] ? '<small>넘김</small>' : ''}`}</div>`, o >= 0 && !end ? 'dim' : '']; };
+    if (V.over) return u.table({ k: 'dl', seat, mid: '', ord: V.ord });
+    const P = V.pile, mid = st === 'play' ? (P ? `<div class="dl-p">${P.c.map(x => dl(x)).join('')}</div><p><b>${u.nm(P.i)}</b> 님이 ${P.r === 13 ? '어릿광대' : P.r + ' 카드'} ${P.c.length}장을 냈어요.</p>` : '<div class="dl-p emp">새로 시작</div>') + u.msg(u.mineT(), V.mine ? P ? `${P.c.length}장으로 ${P.r}보다 작은 숫자를 내거나 넘겨요.` : '같은 숫자를 몇 장이든 낼 수 있어요.' : '') : st === 'rev' ? u.msg(V.mine ? '어릿광대 2장을 모두 가졌어요!' : '세금을 준비하고 있어요', V.mine ? me === V.ord.at(-1) ? '대혁명을 외치면 신분이 모두 거꾸로 바뀌어요!' : '혁명을 외치면 이번에는 세금이 없어요.' : '') : st === 'tax' ? u.msg('세금을 내는 시간', V.tax ? me === V.tax.q ? `${u.nm(V.tax.p)} 님이 바친 카드예요. 아무 카드나 ${V.tax.n}장을 돌려줘요.` : `${u.nm(V.tax.q)} 님에게 가장 좋은 카드를 바쳤어요.` : '달무티와 총리대신이 세금을 받고 있어요.') + (V.tax ? `<div class="dl-p">${V.tax.L.map(x => dl(x)).join('')}</div>` : '') : u.msg(`${V.rd}라운드 끝`, '새 신분이 정해졌어요!');
+    const pick = V.mine && (st === 'play' || st === 'tax'), hand = `<div class="dl-h">${V.h.map((x, k) => dl(x, pick ? { t: ['L', k, st === 'tax' ? V.tax.n : 0], on: S.includes(k) } : {})).join('')}</div>`;
+    const fit = cards.length && same(cards) && (!P || cards.length === P.c.length && rankOf(cards) < P.r);
+    const act = end ? '' : hand + (!V.mine ? '' : st === 'rev' ? `<div class="act">${u.btn(me === V.ord.at(-1) ? '대혁명!' : '혁명!', { do: 'rev', y: true })}${u.btn('조용히 있기', { do: 'rev', y: false }, { k: 'sub' })}</div>` : st === 'tax' ? u.btn(`${V.tax.n}장 돌려주기`, { do: 'back', L: cards }, { k: 'go wide', dis: cards.length !== V.tax.n }) : `<div class="act">${u.btn(cards.length ? fit ? `${rankOf(cards) === 13 ? '어릿광대' : rankOf(cards)} ${cards.length}장 내기` : '이렇게는 낼 수 없어요' : '낼 카드를 골라요', { do: 'play', L: cards }, { dis: !fit })}${P ? u.btn('넘기기', { do: 'pass' }, { k: '' }) : ''}</div>`);
+    return u.table({ k: 'dl', seat, mid, act, ord: V.ord, now: end ? [] : st === 'tax' ? [] : [V.t] });
+  },
+});
+function hat(r, N) { const c = r === 0 ? '<path d="M8 34L4 12l12 9 9-16 9 16 12-9-4 22z" fill="#f2c12e" stroke="#a87b00" stroke-width="2"/><circle cx="25" cy="28" r="3" fill="#c8102e"/>' : r === 1 ? '<path d="M10 34q-2-28 15-30 17 2 15 30z" fill="#8e2f9e"/><path d="M8 30h34v6H8z" fill="#f2c12e"/>' : r === N - 1 ? '<path d="M9 34q2-22 16-20 16-2 16 20l-5-4-5 4-6-4-6 4-5-4z" fill="#8a7257"/>' : r === N - 2 ? '<ellipse cx="25" cy="32" rx="22" ry="5" fill="#d9b25a"/><path d="M13 32q0-18 12-18t12 18z" fill="#e8c878"/>' : '<path d="M8 32q4-22 26-18 10 6 8 18z" fill="#3a7d8c"/><path d="M34 14q10-10 12 2" stroke="#e8433a" stroke-width="4" fill="none"/>'; return `<svg class="dl-k" viewBox="0 0 50 40" aria-hidden="true">${c}</svg>`; }
+function dl(x, o = {}) {
+  const T = o.t ? 'button' : 'span', c = ['#5b4632', '#b8860b', '#8e2f9e', '#b03060', '#c2410c', '#6b3fa0', '#3b5b92', '#0f7f8c', '#6b7280', '#b45309', '#4d7c0f', '#44403c', '#7c5a3a', '#d4145a'][x];
+  const P = ['', '<path d="M27 40l-4-17 11 8 6-14h20l6 14 11-8-4 17z" fill="#f2c12e"/>', '<path d="M32 42q-3-30 18-34 21 4 18 34z" fill="#fff" stroke="C" stroke-width="3"/><path d="M50 14v22M42 24h16" stroke="C" stroke-width="4"/>', '<path d="M28 38q22-26 44 0z" fill="C"/><circle cx="73" cy="78" r="9" fill="none" stroke="#c9951a" stroke-width="4"/><path d="M73 87v17l6-4" stroke="#c9951a" stroke-width="4" fill="none"/>', '<path d="M24 66Q18 18 50 18t26 48q-8-26-26-26T24 66z" fill="#e0a83a"/><path d="M40 18l10-9 10 9z" fill="C"/>', '<path d="M24 84Q18 18 50 18t26 66l-10-6q8-38-16-38T34 78z" fill="C"/>', '<path d="M28 60V38q22-24 44 0v22l-9 4V48H37v16z" fill="#9aa4b2" stroke="#5b6472" stroke-width="2"/><path d="M50 26V8q14 0 16 10" stroke="#c8102e" stroke-width="5" fill="none"/>', '<path d="M27 40q23-22 46 0z" fill="C"/><path d="M68 72l14 16M82 72L68 88" stroke="#6b7280" stroke-width="4"/>', '<path d="M30 40q20-22 40 0z" fill="C"/><path d="M66 74h20v11H66zM76 85v16" stroke="#4b5563" stroke-width="5" fill="#9ca3af"/>', '<path d="M33 40V26q-10-12 6-15 11-8 22 0 16 3 6 15v14z" fill="#fff" stroke="#c9b896" stroke-width="3"/>', '<path d="M22 40q28-28 56 0z" fill="#d9b25a"/><path d="M80 104V52q0-14 11-10" stroke="#7a5426" stroke-width="5" fill="none"/>', '<path d="M30 40q20-26 40 0z" fill="#374151"/><circle cx="50" cy="28" r="7" fill="#ffe066"/>', '<path d="M30 42q-2-20 20-20t20 20l-7-5-6 5-7-5-7 5-6-5z" fill="#5b4632"/>', '<path d="M30 40Q12 34 14 14q18 0 22 14Q50 4 64 28 68 14 86 14q2 20-16 26z" fill="#d4145a"/><path d="M50 40V17q14 4 14 11l6 12z" fill="#1d6fb8"/><circle cx="14" cy="14" r="5" fill="#f2c12e"/><circle cx="86" cy="14" r="5" fill="#f2c12e"/>'][x];
+  const g = x ? `<rect x="6" y="6" width="88" height="128" rx="8" fill="#f6e9c9" stroke="${c}" stroke-width="3"/><path d="M25 112q3-38 25-38t25 38z" fill="${c}"/><circle cx="50" cy="53" r="18" fill="#f3cfa6"/>${P.replaceAll('"C"', `"${c}"`)}<circle cx="44" cy="54" r="2.200" fill="#2b1f14"/><circle cx="56" cy="54" r="2.200" fill="#2b1f14"/><path d="M44 62q6 ${x === 1 || x === 12 ? -3 : 5} 12 0" stroke="#2b1f14" stroke-width="2.200" fill="none"/><rect x="8" y="110" width="84" height="22" rx="5" fill="${c}"/><text x="50" y="126" font-size="14.500" font-weight="800" text-anchor="middle" fill="#fff">${JOB[x]}</text><text x="12" y="32" font-size="25" font-weight="900" fill="${c}">${x === 13 ? '★' : x}</text>` : '<rect x="6" y="6" width="88" height="128" rx="8" fill="#7a1f2b" stroke="#d9b25a" stroke-width="4"/><path d="M28 86l-6-34 16 12 12-24 12 24 16-12-6 34z" fill="#d9b25a"/>';
+  return `<${T} class="dl-c ${o.on ? 'on' : ''}" ${o.t ? `data-t="${K.J(o.t)}" aria-pressed="${!!o.on}"` : ''} aria-label="${x ? JOB[x] + ' ' + x : '카드 뒷면'}"><svg viewBox="0 0 100 140" aria-hidden="true"><rect width="100" height="140" rx="11" fill="#fffaf0"/>${g}</svg></${T}>`;
+}
+}

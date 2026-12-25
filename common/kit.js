@@ -25,6 +25,8 @@ const K = {
   },
   win(G, title, rank = null) { G.title = title; G.rank = rank; G.stage = 'over'; },
   J: x => BG.esc(JSON.stringify(x)),
+  /* 나무 말: 동그란 머리와 아래로 퍼지는 몸 */
+  pawn: (c, t = '') => `<svg class="pawn" viewBox="0 0 60 104" ${t ? `role="img" aria-label="${BG.esc(t)}"` : 'aria-hidden="true"'}><path d="M23 38C22 58 6 72 3 91Q2 101 30 101Q58 101 57 91C54 72 38 58 37 38Z" fill="${c}"/><circle cx="30" cy="22" r="20" fill="${c}"/><path d="M37 38C38 58 54 72 57 91Q58 101 30 101Q46 92 40 72Q36 56 34 40Z" fill="#000" opacity=".13"/><path d="M16 24Q15 12 25 8" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".65"/></svg>`,
 };
 function kit(g) {
   const idx = (G, id) => G.players.findIndex(p => p.id === id), stop = G => G.stage === 'end' || G.stage === 'over';
@@ -49,6 +51,18 @@ function kit(g) {
       turn: (t = '') => `<h2>${V.mine && !api.local ? '내 차례예요' : `${u.nm(V.t)} 님 차례예요`}</h2>${t ? `<p>${t}</p>` : ''}`,
       input: (k, label, o = {}) => `<label class="f">${label}<input class="in" id="${k}" data-in="${k}" maxlength="${o.max || 14}" autocomplete="off" value="${esc(mem[k] ?? '')}"></label>`,
       form: (a, x, t = '내기') => `<form data-f="${K.J(a)}">${x}<button class="btn go wide">${t}</button></form>`,
+      /* 둘러앉은 탁자: 내가(한 대로 할 때는 첫 사람이) 늘 아래, 다음 사람부터 왼쪽에서 시계 방향.
+         o.k 꾸밈 이름, o.seat(i, me) → [이름 옆 글, 자리 내용], o.mid 가운데, o.ord 앉은 순서(없으면 이름 순서), o.now 표시할 사람들, o.act 내 자리 아래의 할 일 */
+      table: o => {
+        const N = V.P.length, S = o.ord || K.range(0, N - 1), b = api.local ? 0 : Math.max(0, S.indexOf(V.me)), now = o.now ?? (V.over ? [] : [V.t]), SEAT = ['', 't', 'lr', 'ltr', 'lttr', 'ltttr', 'llttrr', 'lltttrr', 'llttttrr', 'lltttttrr'][N - 1] ?? 'll' + 't'.repeat(Math.max(1, N - 5)) + 'rr';
+        const one = (i, me) => { const [h, x, k = ''] = o.seat(i, me); return `<section class="tb-s ${me ? 'me' : ''} ${now.includes(i) ? 'now' : ''} ${k}" data-p="${i}"><h3><span>${esc(V.P[i])}${me && !api.local && !V.over ? ME : ''}</span>${h || ''}</h3>${x || ''}</section>`; };
+        const G = { l: '', t: '', r: '' }; [...SEAT].forEach((c, k) => G[c] += one(S[(b + k + 1) % N]));
+        return `<div class="tb ${o.k || ''} o${N - 1}"><div class="tb-l">${G.l}</div><div class="tb-t">${G.t}</div><div class="tb-r">${G.r}</div><div class="tb-c">${o.mid || ''}</div><div class="tb-m">${one(S[b], true)}${o.act ? `<div class="tb-a">${o.act}</div>` : ''}</div></div>`;
+      },
+      // 덮인 더미: 남은 장수만큼 두꺼움
+      pile: (n, back = '', o = {}) => `<div class="pk" role="img" aria-label="${o.t || '더미'} ${n}장" style="--n:${Math.min(12, Math.ceil(n / (o.per || 5)))}"><span>${n ? back : ''}</span><b>${o.t || ''} ${n}장</b></div>`,
+      msg: (h, p = '') => `<div class="tb-h"><h2>${h}</h2>${p ? `<p>${p}</p>` : ''}</div>`,
+      mineT: () => V.mine && !api.local ? '내 차례예요' : `${u.nm(V.t)} 님 차례예요`,
       two: (a, b) => `<div class="two"><div class="col">${a}</div><div class="col">${b}</div></div>`,
     }; return u;
   };

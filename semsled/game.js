@@ -1,0 +1,40 @@
+/* 셈셈 눈썰매장: 속도를 나눗셈 카드로 나눈 몫만큼 달리고, 나머지만큼 큐브를 모으기 */
+{
+const N = 100, UP = { 16: 25, 47: 58, 71: 79 }, DN = { 36: 29, 64: 55, 92: 84 };
+const SP = { 4: '+3', 8: 'q', 12: 'd', 19: '-2', 22: 'e', 27: 'q', 31: '+5', 39: '-5', 42: 'q', 45: '+7', 50: '-3', 53: 'e', 60: 'd', 62: '+10', 67: 'e', 74: 'q', 77: '-5', 81: 'q', 86: 'd', 89: 'e', 95: 'q' };
+const EV = [['g10', '신나게 10칸 앞으로!'], ['g5', '5칸 앞으로!'], ['all', '나는 5칸, 다른 사람은 모두 2칸 앞으로!'], ['roll', '주사위를 굴려요. 1·2면 1칸, 3·4면 2칸, 5·6이면 3칸 뒤로!'], ['foe', '다른 사람은 모두 3칸 뒤로!'], ['cube', '큐브 5개를 받아요!'], ['sp', '속도가 10 올라요!'], ['slow', '바람이 세요. 속도가 5 내려가요.']], EVN = [2, 3, 3, 4, 2, 3, 2, 2];
+const div = () => 2 + K.R(8), sp = v => Math.max(30, Math.min(99, v));
+const MAN = '<svg viewBox="0 0 30 34" aria-hidden="true"><circle cx="15" cy="24" r="9" fill="#fff" stroke="#9fb6c9"/><circle cx="15" cy="11" r="6.500" fill="#fff" stroke="#9fb6c9"/><path d="M9 5h12M11 5V0h8v5" stroke="#33404f" stroke-width="2.500" fill="#33404f"/><path d="M15 11l7 1.500-7 1z" fill="#f08c1e"/></svg>';
+const SLED = (c, l) => `<svg class="sl-s" viewBox="0 0 60 50" role="img" aria-label="${l}"><path d="M4 40q-2 6 6 6h42q6 0 6-9" stroke="#7a4a1e" stroke-width="4" fill="none"/><path d="M8 34h44v8H8z" fill="${c}"/><path d="M20 34q0-16 13-16t12 16z" fill="${c}"/><circle cx="33" cy="13" r="9" fill="#ffdcb8"/><path d="M23 12q1-12 11-11t9 10z" fill="${c}"/><circle cx="34" cy="1" r="3" fill="#fff"/><circle cx="37" cy="14" r="1.400" fill="#222"/></svg>`;
+
+const CUBE = '<svg class="sl-q" viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1l11 6v12l-11 6L1 19V7z" fill="#8fd3f5"/><path d="M12 13l11-6v12l-11 6z" fill="#4aa3d6"/><path d="M12 13L1 7v12l11 6z" fill="#6cbfe8"/></svg>', FLAKE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3 7l18 10M21 7L3 17" stroke="#7a4fc4" stroke-width="3" stroke-linecap="round"/></svg>';
+const event = (G, i) => { if (!G.ev.length) G.ev = shuffle(EV.flatMap((_, k) => Array(EVN[k]).fill(k))); const k = G.ev.pop(), [t, s] = EV[k], d = G.D[i], go = (j, n) => G.D[j].at = Math.max(0, Math.min(N, G.D[j].at + n)); G.show.push(['e', s]); if (t === 'g10') go(i, 10); if (t === 'g5') go(i, 5); if (t === 'all') G.D.forEach((_, j) => go(j, j === i ? 5 : 2)); if (t === 'foe') G.D.forEach((_, j) => j !== i && go(j, -3)); if (t === 'cube') d.q += 5; if (t === 'sp') d.sp = sp(d.sp + 10); if (t === 'slow') d.sp = sp(d.sp - 5); if (t === 'roll') { const r = 1 + K.R(6); go(i, -Math.ceil(r / 2)); G.show.push(['d', r]); } };
+function land(G, i, k = 0) { const d = G.D[i], p = d.at, x = SP[p]; if (UP[p]) { d.at = UP[p]; G.show.push(['t', `지름길! ${UP[p]}번 칸으로`]); return; } if (DN[p]) { d.at = DN[p]; G.show.push(['t', `눈더미! ${DN[p]}번 칸으로 뒤로`]); return; } if (!x || k > 2) return; if (x === 'q') { d.q += 5; G.show.push(['t', '보너스 큐브 5개!']); } else if (x === 'e') event(G, i); else if (x === 'd') { const r = 1 + K.R(6); d.at = Math.min(N, p + r); G.show.push(['d', r]); land(G, i, k + 1); } else { d.sp = sp(d.sp + +x); G.show.push(['t', `속도 ${x.replace('-', '−')}`]); } }
+const deal = G => { G.C = K.times(G.cfg.lv, div); G.ck = 0; }, over = G => { const w = G.D.findIndex(d => d.at >= N); if (w < 0) return false; K.finish(G, G.D.map(d => d.at), { unit: '칸', tie: G.D.map((_, i) => i === G.t ? 1 : 0) }); return true; };
+kit({
+  lib: { SP, UP, DN, N }, key: 'semsled', title: '셈셈 눈썰매장', min: 2, max: 4, logs: 4,
+  rules: ['저마다 속도계가 있어요. 처음 속도는 30이고, 30부터 99까지 바뀌어요.', '차례가 되면 나눗셈 카드가 나와요. 내 속도를 그 수로 나눠 몫과 나머지를 구해요.', '몫만큼 눈썰매가 달리고, 나머지만큼 큐브를 받아요! 틀리면 제자리에 머물러요.', '달리기 전에 큐브를 쓸 수 있어요. 1개부터 10개까지 내고 그만큼 속도를 올리거나, 7개를 내고 이벤트 카드를 1장 써요.', '멈춘 칸에 그림이 있으면 바로 따라요. 속도 +·−, 큐브 5개, 주사위(더 달리기), 이벤트 카드, 지름길, 눈더미가 있어요.', '초급은 나눗셈 카드 1장, 상급은 2장으로 두 번 달려요.', '도착점을 먼저 지나면 이겨요!'],
+  options: [{ key: 'lv', label: '코스', values: [[1, '초급 (카드 1장)'], [2, '상급 (카드 2장)']], def: 1 }],
+  setup(G) { G.D.forEach(d => { d.at = 0; d.q = 0; d.sp = 30; }); G.ev = []; G.show = []; G.t = K.R(G.N); G.stage = 'play'; deal(G); }, next() {},
+  todo: G => [G.t], moves: (G, i) => { const d = G.D[i], c = G.C[G.ck]; return [{ do: 'ans', v: Math.floor(d.sp / c), w: d.sp % c }]; },
+  act(G, i, a) {
+    const d = G.D[i], nm = K.nm(G, i); if (a.do === 'up') { if (!(a.n >= 1 && a.n <= Math.min(10, d.q, 99 - d.sp))) return false; d.q -= a.n; d.sp += a.n; K.say(G, `${nm} 님이 큐브 ${a.n}개로 속도를 ${d.sp}{으로} 올렸어요.`); return true; }
+    if (a.do === 'ev') { if (d.q < 7) return '큐브가 7개 있어야 해요.'; d.q -= 7; G.show = []; event(G, i); K.say(G, `${nm} 님이 이벤트 카드를 썼어요.`); G.by = i; over(G); return true; }
+    if (a.do !== 'ans') return false; const c = G.C[G.ck], q = Math.floor(d.sp / c), r = d.sp % c, ok = a.v === q && a.w === r; G.show = []; G.by = i; G.last = { t: `${d.sp} ÷ ${c} = ${q}${r ? ` … ${r}` : ''}`, ok };
+    if (ok) { d.at = Math.min(N, d.at + q); d.q += r; K.say(G, `${nm} 님: ${G.last.t}, ${q}칸 슝!${r ? ` 큐브 ${r}개!` : ''}`); if (d.at < N) land(G, i); } else K.say(G, `${nm} 님: ${G.last.t}. 아쉬워요!`);
+    if (over(G)) return true; if (++G.ck >= G.C.length) { G.t = (i + 1) % G.N; deal(G); } return true;
+  },
+  score: G => ({ label: '도착점 100', each: G.D.map((d, i) => [K.nm(G, i), d.at]) }),
+  view: (G, i) => ({ A: G.D.map(d => [d.at, d.sp, d.q]), C: G.C, ck: G.ck, show: G.show, last: G.last, by: G.by }),
+  html(V, u) {
+    const m = u.m, C = SEM.C, gauge = v => { const a = (v - 30) / 69 * 240 - 210, r = a * Math.PI / 180; return `<svg class="sl-g" viewBox="0 0 100 94" role="img" aria-label="속도 ${v}"><circle cx="50" cy="48" r="44" fill="#22324a"/><path d="M19 66A36 36 0 1 1 81 66" fill="none" stroke="#fff3" stroke-width="7"/><path d="M50 48L${50 + 33 * Math.cos(r)} ${48 + 33 * Math.sin(r)}" stroke="#ff5a4a" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="48" r="5" fill="#fff"/><text x="50" y="86" text-anchor="middle" font-size="25" font-weight="900" fill="#ffe066">${v}</text></svg>`; };
+    const seat = (i, me) => [`<em>${V.A[i][0]}칸</em>`, `<div class="sl-st">${gauge(V.A[i][1])}<span>${CUBE}<b>${V.A[i][2]}</b></span></div>`], ic = { q: CUBE, d: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" fill="#fff" stroke="#c43a56" stroke-width="2"/><circle cx="8" cy="8" r="2" fill="#c43a56"/><circle cx="16" cy="16" r="2" fill="#c43a56"/><circle cx="12" cy="12" r="2" fill="#c43a56"/></svg>', e: FLAKE };
+    const road = `<div class="sl-m">${SEM.road(N, 10, c => { const n = N + 1 - c, x = SP[n], k = UP[n] || DN[n]; return `<b class="${UP[n] ? 'ice' : DN[n] ? 'man' : n === N ? 'goal' : x ? x[0] === '+' ? 'plus' : x[0] === '-' ? 'minus' : 'sp' : ''}">${n === N ? '도착' : `<u>${n}</u>`}${x ? ic[x] || `<strong>${x.replace('-', '−')}</strong>` : k ? `<strong>→${k}</strong>` : ''}</b><span>${V.A.map((p, i) => p[0] === n || !p[0] && n === 1 ? SLED(C[i], u.nm(i)) : '').join('')}</span>`; }, { k: 'snow' })}</div>`;
+    const shown = V.show.length || V.last ? `<div class="sl-e">${V.last ? `<b class="${V.last.ok ? '' : 'no'}">${V.last.t}</b>` : ''}${V.show.map(([k, t]) => k === 'd' ? u.die(t) : `<span class="${k}">${k === 'e' ? FLAKE : ''}${t}</span>`).join('')}</div>` : '';
+    if (V.over) return u.table({ k: 'sl', seat, mid: road }); const [, s, q] = V.A[V.t], c = V.C[V.ck];
+    const mid = road + shown + u.msg(u.mineT(), `<span class="sl-c">속도 <b>${s}</b> ÷ <b class="card">${c}</b>${V.C.length > 1 ? `<small>${V.ck + 1}/2번째 카드</small>` : ''}</span>`);
+    const top = Math.min(10, q, 99 - s), use = m.n ? Math.min(m.n, top) : 0, act = !V.mine ? '' : (top > 0 || q >= 7 ? `<div class="sl-u">${top > 0 ? `<span>${CUBE} 큐브로 속도 올리기</span><button class="pill" data-s="${K.J({ n: Math.max(0, use - 1) })}" aria-label="줄이기">−</button><b>${use}</b><button class="pill" data-s="${K.J({ n: Math.min(top, use + 1) })}" aria-label="늘리기">+</button>${use ? u.btn(`속도 ${s + use}`, { do: 'up', n: use }, { k: '' }) : ''}` : ''}${q >= 7 ? u.btn('큐브 7개로 이벤트 카드', { do: 'ev' }, { k: 'sub' }) : ''}</div>` : '') + `<div class="pz-q">${s} ÷ ${c} = ?</div>` + SEM.pad2(u, {}, ['몫', '나머지'], '출발!');
+    return u.table({ k: 'sl', seat, mid, act });
+  },
+});
+}

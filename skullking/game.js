@@ -1,0 +1,49 @@
+/* 스컬킹: 몇 번 이길지 미리 맞히는 해적 카드 게임 */
+{
+// 0~55 숫자(색*14+n-1), 56~60 해적, 61 티그리스, 62·63 인어, 64 스컬킹, 65~69 탈출
+const kind = x => x < 56 ? 'n' : x < 61 ? 'p' : x === 61 ? 't' : x < 64 ? 'm' : x === 64 ? 'k' : 'e', col = x => x < 56 ? Math.floor(x / 14) : -1, num = x => x % 14 + 1;
+const CN = ['검정', '노랑', '초록', '보라'], KN = { p: '해적', t: '티그리스', m: '인어', k: '스컬킹', e: '탈출' }, name = x => x < 56 ? `${CN[col(x)]} ${num(x)}` : KN[kind(x)], as = c => c.as || kind(c.x);
+const led = tr => { for (const c of tr) { const k = as(c); if (k === 'n') return col(c.x); if (k !== 'e') return -1; } return -1; };   // 따라 낼 색. 특수 카드로 시작하면 없음
+const legal = (G, i) => { const h = G.D[i].h, l = led(G.tr); return l < 0 || !h.some(x => col(x) === l) ? h : h.filter(x => col(x) === l || x >= 56); };
+function winner(tr) {
+  const f = k => tr.findIndex(c => as(c) === k), K0 = f('k'), M = f('m'), P = f('p'); if (K0 >= 0) return M >= 0 ? M : K0; if (P >= 0) return P; if (M >= 0) return M;
+  const nums = tr.map((c, k) => [c, k]).filter(([c]) => as(c) === 'n'); if (!nums.length) return 0; const l = col(nums[0][0].x), pw = c => col(c.x) === 0 ? 100 + num(c.x) : col(c.x) === l ? num(c.x) : 0; return nums.reduce((a, b) => pw(b[0]) > pw(a[0]) ? b : a)[1];
+}
+const bonus = (tr, w) => as(tr[w]) === 'k' ? tr.filter(c => as(c) === 'p').length * 30 : as(tr[w]) === 'm' && tr.some(c => as(c) === 'k') ? 50 : 0;
+const deal = G => { const d = shuffle(K.range(0, 69)); G.D.forEach((p, i) => { p.h = d.splice(0, G.rd).sort((a, b) => a - b); p.bid = null; p.won = 0; p.bon = 0; }); G.tr = []; G.last = null; G.gone = []; G.first = (G.rd - 1 + G.s0) % G.N; G.t = G.first; G.stage = 'bid'; };
+kit({
+  lib: { kind, col, num, legal, winner, as, led },
+  key: 'skullking', title: '스컬킹', min: 2, max: 6,
+  rules: ['1라운드는 1장, 2라운드는 2장… 라운드 숫자만큼 카드를 받아요. 카드를 보고 이번에 몇 번 이길지 모두 동시에 예상해요.', '첫 사람이 낸 색과 같은 색을 내야 해요. 그 색이 없으면 아무거나 내요. 특수 카드는 언제나 낼 수 있어요.', '가장 큰 숫자가 이겨요. 검정 카드는 다른 색을 모두 이겨요.', '해적은 숫자와 인어를 이기고, 스컬킹은 해적과 숫자를 이기고, 인어는 스컬킹과 숫자를 이겨요. 해적이 여럿이면 먼저 낸 해적이 이겨요.', '탈출은 무조건 져요. 티그리스는 해적이나 탈출 중 하나로 정해서 내요.', '예상을 딱 맞히면 이긴 횟수마다 20점, 0번을 맞히면 라운드 숫자의 10배 점수! 틀리면 차이마다 10점을 잃고, 0번 예상이 틀리면 라운드 숫자의 10배를 잃어요.', '예상을 맞힌 사람은 보너스도 받아요. 스컬킹으로 해적을 잡으면 해적마다 30점, 인어로 스컬킹을 잡으면 50점이에요.'],
+  options: [{ key: 'rounds', label: '라운드', values: [[5, '5라운드'], [7, '7라운드'], [10, '10라운드']], def: 10 }],
+  setup(G) { G.D.forEach(d => d.pts = 0); G.s0 = K.R(G.N); deal(G); },
+  next(G) { if (G.rd >= G.cfg.rounds) return K.finish(G, G.D.map(d => d.pts)); G.rd++; deal(G); },
+  todo: G => G.stage === 'bid' ? G.D.flatMap((d, i) => d.bid == null ? [i] : []) : [G.t],
+  moves: (G, i) => G.stage === 'bid' ? K.range(0, G.rd).map(n => ({ do: 'bid', n })) : legal(G, i).map(x => ({ do: 'play', x, as: x === 61 ? K.one(['p', 'e']) : null })),
+  act(G, i, a) {
+    const d = G.D[i]; if (G.stage === 'bid') { if (a.do !== 'bid' || !(a.n >= 0 && a.n <= G.rd)) return false; d.bid = a.n; if (G.D.every(x => x.bid != null)) { G.stage = 'play'; K.say(G, '모두 예상을 공개했어요!'); } return true; }
+    if (a.do !== 'play' || !d.h.includes(a.x)) return false; if (!legal(G, i).includes(a.x)) return `${CN[led(G.tr)]} 카드나 특수 카드를 내야 해요.`; if (a.x === 61 && !['p', 'e'].includes(a.as)) return '해적과 탈출 중에서 골라요.';
+    if (!G.tr.length) G.last = null; d.h.splice(d.h.indexOf(a.x), 1); G.tr.push({ i, x: a.x, ...(a.x === 61 ? { as: a.as } : {}) }); G.gone.push(a.x); if (G.tr.length < G.N) { G.t = (i + 1) % G.N; return true; }
+    const w = winner(G.tr), p = G.tr[w].i, b = bonus(G.tr, w); G.D[p].won++; G.D[p].bon += b; K.say(G, `${K.nm(G, p)} 님이 ${name(G.tr[w].x)}{으로} 이겼어요.${b ? ` 보너스 ${b}점!` : ''}`); G.last = { tr: G.tr, w }; G.tr = []; G.t = p;
+    if (!d.h.length) { G.got = G.D.map(q => { const ok = q.bid === q.won, v = q.bid ? ok ? q.won * 20 + q.bon : -10 * Math.abs(q.bid - q.won) : ok ? 10 * G.rd : -10 * G.rd; q.pts += v; return v; }); G.stage = 'end'; } return true;
+  },
+  score: G => ({ label: `${G.rd}/${G.cfg.rounds}라운드`, each: G.D.map((d, i) => [K.nm(G, i), d.pts]) }),
+  view: (G, i) => ({ h: G.D[i].h, ok: G.stage === 'play' && G.t === i ? legal(G, i) : [], bid: G.D.map((d, j) => G.stage === 'bid' ? j === i ? d.bid : d.bid == null ? null : -1 : d.bid), W: G.D.map(d => d.won), S: G.D.map(d => d.pts), tr: G.tr, last: G.last, got: G.stage === 'end' ? G.got : null, first: G.first, mk: [i, G.rd, G.stage, G.stage === 'bid' ? '' : G.n].join('|'), go: G.rd >= G.cfg.rounds ? '최종 결과 보기' : '다음 라운드' }),
+  html(V, u) {
+    const m = u.m, st = V.stage, end = st === 'end';
+    const seat = (i, me) => { const b = V.bid[i], n = V.h.length; return [`<em>${V.S[i]}점</em>${end ? `<small>${V.got[i] >= 0 ? '+' : ''}${V.got[i]}</small>` : ''}`, `<div class="kk-b"><span class="${st !== 'bid' && b === V.W[i] ? 'hit' : ''}">예상 <b>${b == null ? '…' : b < 0 ? '✓' : b}</b></span>${st === 'bid' ? '' : `<span>이김 <b>${V.W[i]}</b></span>`}</div>`]; };
+    if (V.over) return u.table({ k: 'kk', seat, mid: '' });
+    const T = V.tr.length ? V.tr : V.last ? V.last.tr : [], old = !V.tr.length, tab = T.length ? `<div class="kk-t">${T.map((c, k) => `<div class="${old && V.last.w === k ? 'win' : old ? 'old' : ''}">${kk(c.x)}<small>${u.nm(c.i)}${c.as ? ` (${KN[c.as]}${c.as === 'p' ? '으' : ''}로)` : ''}</small></div>`).join('')}</div>` : '';
+    const mid = tab + (end ? u.msg(`${V.rd}라운드 끝`, V.last ? `마지막은 ${u.nm(V.last.tr[V.last.w].i)} 님이 이겼어요.` : '') : st === 'bid' ? u.msg(V.mine ? '이번에 몇 번 이길까요?' : '예상했어요!', V.mine ? '카드를 보고 이길 횟수를 골라요.' : '모두 정하면 함께 공개해요.') : u.msg(u.mineT(), V.tr.length ? led(V.tr) < 0 ? '아무 카드나 낼 수 있어요.' : `<b>${CN[led(V.tr)]}</b> 카드를 내야 해요. 특수 카드는 언제나 돼요.` : V.last ? `${u.nm(V.last.tr[V.last.w].i)} 님이 이겼어요. 새로 시작해요.` : '첫 카드를 내요.'));
+    const hand = `<div class="kk-h">${V.h.map(x => kk(x, V.mine && V.ok.includes(x) ? { s: { x: m.x === x ? null : x }, on: m.x === x } : { k: V.mine && st === 'play' ? 'dim' : '' })).join('')}</div>`;
+    const act = end ? '' : hand + (!V.mine ? '' : st === 'bid' ? `<div class="kk-n">${K.range(0, V.rd).map(n => u.sel(n, { n }, m.n === n)).join('')}</div>${u.btn(m.n == null ? '이길 횟수를 골라요' : `${m.n}번 이긴다고 예상하기`, { do: 'bid', n: m.n }, { k: 'go wide', dis: m.n == null })}` : m.x === 61 ? `<div class="act">${u.btn('해적으로 내기', { do: 'play', x: 61, as: 'p' })}${u.btn('탈출로 내기', { do: 'play', x: 61, as: 'e' })}</div>` : u.btn(m.x == null ? '낼 카드를 골라요' : `${name(m.x)} 내기`, { do: 'play', x: m.x }, { k: 'go wide', dis: m.x == null }));
+    return u.table({ k: 'kk', seat, mid, act, now: end || st === 'bid' ? [] : [V.t] });
+  },
+});
+function kk(x, o = {}) {
+  const k = kind(x), c = col(x), T = o.s ? 'button' : 'span', F = ['#23262f', '#d99a00', '#1f8a5a', '#7a44b8'][c] || { p: '#b3202e', t: '#c2560f', m: '#13869b', k: '#14161c', e: '#3b6ea8' }[k];
+  const S = { n: ['<circle cx="50" cy="70" r="17" fill="#fff"/><path d="M39 80h22v12H39z" fill="#fff"/><circle cx="43" cy="70" r="5" fill="C"/><circle cx="57" cy="70" r="5" fill="C"/><path d="M45 82v9M50 82v9M55 82v9" stroke="C" stroke-width="2"/>', '<path d="M28 66h44v24H28z" fill="#fff"/><path d="M28 66q0-14 22-14t22 14z" fill="#fff" opacity=".8"/><path d="M28 70h44M46 66h8v10h-8z" stroke="C" stroke-width="3" fill="C"/>', '<path d="M30 58q20-6 40 0v32q-20-6-40 0z" fill="#fff"/><path d="M37 80q8-14 14-6t12-9" stroke="C" stroke-width="3" stroke-dasharray="4 3" fill="none"/><path d="M60 62l7 7M67 62l-7 7" stroke="C" stroke-width="3"/>', '<path d="M50 50v40M34 74q2 16 16 16t16-16M40 60h20" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="50" cy="50" r="6" fill="none" stroke="#fff" stroke-width="4"/>'][c],
+    p: '<circle cx="50" cy="64" r="20" fill="#f3c9a0"/><path d="M26 52q24-26 48 0l-4 6H30z" fill="#1c1c22"/><path d="M36 60h13v9H36z" fill="#1c1c22"/><circle cx="58" cy="64" r="2.500" fill="#1c1c22"/><path d="M33 74q17 20 34 0-3 24-17 24T33 74z" fill="#6b3f1e"/>', t: '<path d="M27 96q-4-52 23-52t23 52z" fill="#7a2f12"/><circle cx="50" cy="66" r="17" fill="#f3c9a0"/><path d="M30 58q20-20 40 0-20-7-40 0z" fill="#e23a3a"/><circle cx="44" cy="66" r="2.500" fill="#222"/><circle cx="56" cy="66" r="2.500" fill="#222"/><path d="M44 74q6 5 12 0" stroke="#a3202a" stroke-width="2.500" fill="none"/>', m: '<path d="M32 78q-10-34 18-34t18 34z" fill="#e8862c"/><circle cx="50" cy="60" r="13" fill="#f7d3b0"/><circle cx="45" cy="60" r="2" fill="#222"/><circle cx="55" cy="60" r="2" fill="#222"/><path d="M38 76h24q4 20-10 26l12 8-22-1q8-6 2-12-8-8-6-21z" fill="#5fd6b8"/>', k: '<path d="M22 50l10 8 8-16 10 14 10-14 8 16 10-8-6 18H28z" fill="#f2c12e"/><circle cx="50" cy="78" r="19" fill="#f6f2e6"/><path d="M40 90h20v12H40z" fill="#f6f2e6"/><circle cx="42" cy="78" r="6" fill="#c8102e"/><circle cx="58" cy="78" r="6" fill="#c8102e"/><path d="M45 93v8M50 93v8M55 93v8" stroke="#14161c" stroke-width="2"/>', e: '<path d="M22 86h56q-6 16-28 16T22 86z" fill="#8a5a2e"/><path d="M50 40v46" stroke="#5a3a1c" stroke-width="4"/><path d="M53 42q24 18 20 38H53z" fill="#fff"/><path d="M47 50q-16 12-18 30h18z" fill="#e9eef5"/>' }[k];
+  return `<${T} class="kk-c ${o.on ? 'on' : ''} ${o.k || ''}" ${o.s ? `data-s="${K.J(o.s)}" aria-pressed="${!!o.on}"` : ''} aria-label="${name(x)}"><svg viewBox="0 0 100 145" aria-hidden="true"><rect width="100" height="145" rx="11" fill="#f7ecd2"/><rect x="5" y="5" width="90" height="135" rx="8" fill="${F}"/><path d="M5 108q22-14 45 0t45 0v24q0 8-8 8H13q-8 0-8-8z" fill="#fff" opacity=".13"/>${k === 'n' ? `<text x="13" y="36" font-size="31" font-weight="900" fill="#fff">${num(x)}</text><text x="87" y="132" font-size="31" font-weight="900" fill="#fff" text-anchor="end">${num(x)}</text>` : `<text x="50" y="${k === 't' ? 29 : 31}" font-size="${k === 't' ? 19 : 23}" font-weight="900" fill="#fff" text-anchor="middle">${KN[k]}</text>`}<g ${k === 'n' ? '' : 'transform="translate(0 14)"'}>${S.replaceAll('"C"', `"${F}"`)}</g></svg></${T}>`;
+}
+}

@@ -2,6 +2,7 @@
 {
 const CNT = [0, 3, 2, 2, 2, 1];
 BOT.hanabi = {
+  co: 1,
   delay: () => 2400 + B.R(1400),
   act(G, i, M) {
     const vis = {}, add = (c, n) => vis[c + '' + n] = (vis[c + '' + n] || 0) + 1; G.X.forEach(([c, n]) => add(c, n)); G.F.forEach((f, c) => B.range(1, f).forEach(n => add(c, n))); G.D.forEach((e, j) => j !== i && e.h.forEach(x => add(x.c, x.n)));

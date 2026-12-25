@@ -13,6 +13,8 @@ function find(h) {                                        // 손에서 낼 수 �
     for (let c = 0; c < 4 && !go; c++) { const m = {}; L.filter(t => col(t) === c).forEach(t => m[num(t)] = t); for (let s = 1; s <= 11; s++) { let e = s; while (m[e] != null) e++; if (e - s >= 3) { const g = K.range(s, e - 1).map(n => m[n]); out.push(g); L = L.filter(t => !g.includes(t)); go = true; break; } } } } return out;
 }
 const finish = (G, w) => { K.finish(G, G.D.map(d => left(d.h)), { low: true, unit: '점 남음' }); if (w >= 0) G.title = `${K.nm(G, w)} 님 승리!`; };
+const TC = ['#d8344a', '#2468b8', '#d98a00', '#23262e'], SMILE = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="3"/><path d="M10 17q3-5 7 0M23 17q4-5 7 0M10 24q10 12 20 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M20 18v5" stroke="currentColor" stroke-width="2.500"/></svg>';
+document.body.classList.add('b-rummikub');
 kit({
   lib: { worth, jk, num, col },
   key: 'rummikub', title: '루미큐브', min: 2, max: 4,
@@ -27,13 +29,16 @@ kit({
     if (!d.in) { const S = g => order(g).join(), old = G.T.map(S), nw = a.T.filter(g => !old.includes(S(g))); if (a.T.length - nw.length !== G.T.length) return '처음에는 바닥의 묶음을 건드릴 수 없어요.'; if (K.sum(nw.map(worth)) < 30) return `처음에는 합이 30 이상이어야 해요. (지금 ${K.sum(nw.map(worth))})`; d.in = true; }
     d.h = d.h.filter(t => !put.includes(t)); G.T = a.T.map(tidy); G.pass = 0; K.say(G, `${nm} 님이 타일 ${put.length}개를 냈어요.`); if (!d.h.length) finish(G, i); else G.t = (i + 1) % G.N; return true;
   },
-  view: (G, i) => ({ T: G.T, h: G.D[i].h, in: G.D[i].in, L: G.D.map(d => d.h.length), deck: G.deck.length, all: G.stage === 'over' ? G.D.map(d => d.h) : null }),
+  view: (G, i) => ({ T: G.T, h: G.D[i].h, in: G.D[i].in, I: G.D.map(d => d.in), L: G.D.map(d => d.h.length), deck: G.deck.length, all: G.stage === 'over' ? G.D.map(d => d.h) : null }),
   html(V, u) {
-    const m = u.m, tl = (t, o = {}) => u.c(jk(t) ? '★' : num(t), { c: jk(t) ? 'p' : C[col(t)], k: 'tile ' + (o.k || ''), ...o }); if (V.all) return V.all.map((h, i) => h.length ? u.box(u.nm(i), u.row(h.map(t => tl(t)))) : '').join('');
+    const m = u.m, tl = (t, o = {}) => { const b = o.t, T = b ? 'button' : 'span'; return `<${T} class="rm-t ${jk(t) ? 'j' : ''} ${o.on ? 'on' : ''} ${o.k || ''}" style="--c:${jk(t) ? t % 2 ? '#d8344a' : '#23262e' : TC[col(t)]}" ${b ? `data-t="${K.J(b)}" aria-pressed="${!!o.on}"` : 'role="img"'} aria-label="${jk(t) ? '조커' : `${CN[col(t)]} ${num(t)}`}">${jk(t) ? SMILE : `<b>${num(t)}</b>`}</${T}>`; };
+    if (V.all) return u.table({ k: 'rm', now: [], mid: `<div class="rm-b">${V.T.map(g => `<div class="rm-g">${tidy(g).map(t => tl(t)).join('')}</div>`).join('')}</div>`, seat: (i, me) => [`<em>남은 점수 ${left(V.all[i])}</em>`, `<div class="rm-k">${V.all[i].map(t => tl(t)).join('') || '<span style="color:#fff">다 냈어요!</span>'}</div>`] });
     const T = V.mine && m.T || V.T, on = T.flat(), was = V.T.flat(), h = V.h.filter(t => !on.includes(t)), sel = m.sel || [], mark = t => ({ t: V.mine && (V.in || !was.includes(t)) ? ['sel', t] : null, on: sel.includes(t), k: on.includes(t) && !was.includes(t) ? 'new' : '' });
-    const bad = T.some(g => !worth(g)), put = on.length - was.length, L = (t, op, dis, k = 'sub') => `<button class="btn ${k}" data-l="${op}" ${dis ? 'disabled' : ''}>${t}</button>`;
-    return u.turn(V.mine ? (V.in ? '' : '처음에는 내 타일만으로 합 30 이상을 내요.') : '') + u.box(`바닥 (남은 타일 ${V.deck}개)`, T.length ? `<div class="rk">${T.map((g, k) => `<div class="${worth(g) ? '' : 'bad'}">${tidy(g).map(t => tl(t, mark(t))).join('')}${sel.length && V.mine && (V.in || !g.some(t => was.includes(t))) ? `<button class="gap" data-l="${k}" aria-label="여기에 붙이기">＋</button>` : ''}</div>`).join('')}</div>` : '<p>아직 없어요.</p>')
-      + u.box(`내 타일 ${V.h.length}개`, u.row(h.map(t => tl(t, mark(t))))) + (V.mine ? `<p class="mini">타일을 여러 개 고른 다음, 새 묶음으로 만들거나 ＋를 눌러 붙여요.</p><div class="act">${L('새 묶음 만들기', 'new', !sel.length, '')}${L('손으로 가져오기', 'back', !sel.some(t => on.includes(t) && !was.includes(t)))}${L('처음으로', 'reset', !m.T)}</div><div class="act">${put ? u.btn(bad ? '묶음을 바르게 고쳐요' : `타일 ${put}개 내고 끝내기`, { do: 'play', T }, { dis: bad }) : u.btn(V.deck ? '타일 하나 가져오고 끝내기' : '쉬기', { do: 'draw' }, { k: 'sub' })}</div>` : '') + u.ppl(i => `<span class="mini">남은 타일 ${V.L[i]}개</span>`);
+    const bad = T.some(g => !worth(g)), put = on.length - was.length, L = (t, op, dis, k = 'sub') => `<button class="btn ${k}" data-l="${op}" ${dis ? 'disabled' : ''}>${t}</button>`, newSum = K.sum(T.filter(g => !g.some(t => was.includes(t))).map(worth));
+    const seat = (i, me) => [`<em>${V.L[i]}개</em>${V.I[i] ? '' : '<small>아직 첫 등록 전</small>'}`, me ? '' : `<div class="rm-m">${K.times(V.L[i], () => '<i></i>').join('')}</div>`];
+    const mid = `<div class="rm-b">${T.length ? T.map((g, k) => `<div class="rm-g ${worth(g) ? '' : 'bad'}">${tidy(g).map(t => tl(t, mark(t))).join('')}${sel.length && V.mine && (V.in || !g.some(t => was.includes(t))) ? `<button class="gap" data-l="${k}" aria-label="여기에 붙이기">＋</button>` : ''}</div>`).join('') : '<p>바닥에 놓인 타일이 없어요.</p>'}</div><div class="rm-n">남은 타일 ${V.deck}개</div>` + u.msg(u.mineT(), V.mine ? V.in ? '바닥의 묶음을 쪼개고 다시 짤 수 있어요.' : `처음에는 내 타일만으로 합 30 이상을 내요.${put ? ` 지금 ${newSum}` : ''}` : '');
+    const act = `<div class="rm-k">${h.map(t => tl(t, mark(t))).join('')}</div>` + (V.mine ? `<div class="act">${L('새 묶음 만들기', 'new', !sel.length, '')}${L('손으로 가져오기', 'back', !sel.some(t => on.includes(t) && !was.includes(t)))}${L('처음으로', 'reset', !m.T)}</div>${put ? u.btn(bad ? '빨간 묶음을 바르게 고쳐요' : `타일 ${put}개 내고 끝내기`, { do: 'play', T }, { k: 'go wide', dis: bad }) : u.btn(V.deck ? '타일 하나 가져오고 끝내기' : '쉬기', { do: 'draw' }, { k: 'sub wide' })}` : '');
+    return u.table({ k: 'rm', seat, mid, act });
   },
   after(el, V, api) {
     const m = api.mem; el.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {

@@ -9,7 +9,7 @@ BOT.rummikub = {
     if (!d.in) { const s = () => B.sum(out.map(X.worth)); while (jok.length && s() < 30) { const p = [...rest].flatMap(a => rest.filter(b => a < b && X.worth([a, b, jok[0]])).map(b => [a, b, jok[0]])).sort((a, b) => X.worth(b) - X.worth(a))[0]; if (!p) break; out.push(p); rest = rest.filter(t => !p.includes(t)); jok.shift(); } if (s() < 30) return { do: 'draw' }; return { do: 'play', T: [...T, ...out] }; }
     T.push(...out); let put = out.flat().length;
     for (let go = true; go;) {
-      go = false; for (const t of rest) { const k = T.findIndex(x => X.worth([...x, t])); if (k >= 0) { T[k].push(t); rest = rest.filter(y => y !== t); put++; go = true; break; } } if (go || B.r() < .12) continue;
+      go = false; for (const t of rest) { const k = T.findIndex(x => X.worth([...x, t])); if (k >= 0) { T[k].push(t); rest = rest.filter(y => y !== t); put++; go = true; break; } } if (go || !B.ok(.8)) continue;
       find: for (const a of rest) for (const b of rest) if (a < b) for (let k = 0; k < T.length; k++) if (T[k].length > 3) for (const t of T[k]) { const left = T[k].filter(y => y !== t); if (!X.jk(t) && X.worth(left) && X.worth([a, b, t])) { T[k] = left; T.push([a, b, t]); rest = rest.filter(y => y !== a && y !== b); put += 2; go = true; break find; } }   // 네 장 넘는 묶음에서 하나 빌려 옴
     }
     if (jok.length && (rest.length <= 4 || !put)) { const p = pairs(rest, jok[0]); if (p) { T.push(p); put += 3; } else if (!rest.length) { const k = T.findIndex(x => X.worth([...x, jok[0]])); if (k >= 0) { T[k].push(jok[0]); put++; } } }

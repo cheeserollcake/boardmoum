@@ -7,11 +7,26 @@
    }
    x = { id, g: 게임, ids }. G에는 모두의 정보가 있지만, 그 사람이 볼 수 있는 것만 써서 판단하도록 만듦 */
 const BOT = window.BOT = {};
+/* 실력: 레벨 1~5, 레벨마다 다시 20단계(sk 0~19). 모두 100단계를 0~1의 값 q로 바꿔 씀.
+   지금 생각하는 컴퓨터를 B.me에 넣어 두면 아래 도구들이 그 실력과 취향(sd)에 맞춰 달라짐 */
 const B = window.B = {
   r: Math.random, R: n => Math.floor(Math.random() * n), one: a => a[Math.floor(Math.random() * a.length)], sum: a => a.reduce((x, y) => x + y, 0), avg: a => a.length ? B.sum(a) / a.length : 0,
   range: (a, b) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i), clamp: (x, a, b) => Math.max(a, Math.min(b, x)), copy: x => JSON.parse(JSON.stringify(x)),
-  // 점수가 가장 높은 것. e만큼 흔들림을 주어 늘 똑같이 완벽하게 두지는 않음
-  best(L, f, e = 0) { let b = null, v = -1e18; L.forEach((x, k) => { const s = f(x, k) + (Math.random() - Math.random()) * e; if (s > v) { v = s; b = x; } }); return b; },
+  me: null, get q() { return B.me ? B.me.q : .5; }, get sd() { return B.me ? B.me.sd : 'x'; },
+  as(p, id) { const lv = B.clamp(+p?.lv || 3, 1, 5), sk = B.clamp(p?.sk ?? 10, 0, 19); B.me = { id, lv, q: ((lv - 1) * 20 + sk) / 99, sd: String(p?.sd ?? id) }; return B.me; },
+  roll(lv, used = []) { const free = B.range(0, 19).filter(k => !used.some(u => u.lv === lv && u.sk === k)); return { lv, sk: B.one(free.length ? free : B.range(0, 19)), sd: Math.random().toString(36).slice(2, 8) }; },
+  hash(t) { let h = 2166136261; for (const c of String(t)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 1540483477); h ^= h >>> 15; return (h >>> 0) / 4294967296; },
+  my: t => B.hash(B.sd + '|' + t),                                          // 이 컴퓨터만의 취향. 같은 물음에는 늘 같은 값
+  sk: (a, b) => a + (b - a) * B.q,                                          // 가장 서툴 때 a, 가장 잘할 때 b
+  ok: p => Math.random() < (B.q < .5 ? p * (.35 + 1.3 * B.q) : 1 - (1 - p) * (1 - (B.q - .5) * 1.8)),   // 보통 실력이면 확률 p로 해냄
+  nz: k => (Math.random() - .5) * k * (2.6 - 2.4 * B.q),                    // 서툴수록 큰 흔들림
+  // 점수가 가장 높은 것. 서툴수록 크게 흔들려서 덜 좋은 것도 고름
+  best(L, f, e = 0) {
+    if (L.length < 2) return L.length ? L[0] : null; const S = L.map((x, k) => f(x, k)), T = [...S].sort((a, b) => b - a), a = e * (1.8 - 1.6 * B.q) + Math.min(1e3, T[0] - T[T.length >> 1]) * Math.pow(1 - B.q, 1.7) * 1.05;
+    let b = null, v = -Infinity; S.forEach((x, k) => { const s = x + (Math.random() - Math.random()) * a; if (s > v) { v = s; b = L[k]; } }); return b;
+  },
+  slip: brain => brain.words ? 0 : .34 * Math.pow(1 - B.q, 2.2) * (brain.co ? .4 : 1),   // 아무거나 해 버릴 확률
+  pace: brain => (brain.race ? B.sk(2.5, .5) : B.sk(1.3, .8)) * (.85 + B.my('pace') * .3),
   comb(L, n) { if (!n) return [[]]; return L.flatMap((x, i) => B.comb(L.slice(i + 1), n - 1).map(c => [x, ...c])); },
   odds: (L, w) => { let t = Math.random() * B.sum(L.map(w)); for (const x of L) if ((t -= w(x)) <= 0) return x; return L.at(-1); },
 };
@@ -23,14 +38,18 @@ const W = window.W = {
   near(w) { const k = W.n(w); return W.get(w) || (k.length > 1 && Object.entries(W.map).find(([a]) => a.length > 1 && (a.includes(k) || k.includes(a)))?.[1]) || null; },
   bad: (h, w) => { const a = W.n(h), b = W.n(w); return a === b || a.includes(b) || (a.length > 1 && b.includes(a)); },
   // 낱말 w의 힌트 목록(가까운 것부터). ban에 든 말이 들어가면 뺌
-  hints(w, ban = [w]) { const e = W.near(w); return (e ? e.h : []).filter(h => !ban.some(b => W.bad(h, b))); },
+  /* 그림을 잘못 알아본 답: 절반쯤은 관련 있는 낱말, 나머지는 엉뚱한 낱말 */
+  wrong(w) { const e = W.near(w), all = Object.values(ASSOC).filter(v => v !== e && v.e && !W.same(v.w, w)), rel = e ? all.filter(v => v.h.some(h => e.h.includes(h))) : []; return B.one(rel.length && B.r() < .5 ? rel : all).w; },
+  /* 사람마다 먼저 떠올리는 말이 다르고, 서툴수록 아는 말이 적음 */
+  hints(w, ban = [w]) { const e = W.near(w), L = (e ? e.h : []).filter(h => !ban.some(b => W.bad(h, b))), K1 = L.filter(h => B.my('h' + w + h) < B.sk(.5, 1.05)); return (K1.length > 2 ? K1 : L).map((h, k) => [h, k + (B.my('o' + w + h) - .5) * 9]).sort((a, b) => a[1] - b[1]).map(x => x[0]); },
   // 힌트 h와 낱말 w가 얼마나 가까운지 0~1
   rel(h, w) {
     const a = W.n(h), e = W.get(w); if (!a) return 0; if (W.n(w) === a) return 1; let s = 0;
     if (e) { const i = e.h.findIndex(x => W.n(x) === a); if (i >= 0) s = 1 - i * .05; else if (a.length > 1) { if (e.h.some(x => x.length > 1 && (a.includes(W.n(x)) || W.n(x).includes(a)))) s = .75; else if (e.h.some(x => x.length > 1 && x.slice(0, 2) === a.slice(0, 2))) s = .6; } }
+    if (s < 1 && B.my('r' + h + w) > B.sk(.5, 1.02)) s *= .3;   // 이 연결은 떠올리지 못함
     const o = W.get(h); if (o) { if (o.h.some(x => W.n(x) === W.n(w))) s = Math.max(s, .8); if (e) s = Math.max(s, Math.min(.5, o.h.filter(x => e.h.includes(x)).length * .2)); } return s;
   },
-  rank: (hs, pool) => pool.map(w => [w, B.sum(hs.map(h => W.rel(h, w)))]).sort((a, b) => b[1] - a[1]),
+  rank: (hs, pool) => pool.map(w => [w, B.sum(hs.map(h => W.rel(h, w))) + (B.my('k' + w + hs) - .5) * B.sk(.7, .06)]).sort((a, b) => b[1] - a[1]),
   same: (a, b) => { const x = W.n(a), y = W.n(b); return !!x && !!y && (x === y || (Math.min(x.length, y.length) > 1 && (x.includes(y) || y.includes(x)))); },
   fill: ['좋아하다', '자주보다', '재미있다', '신기하다', '유명하다', '어린이', '우리집', '여행', '친구', '텔레비전', '크다', '작다'],
 };
@@ -39,6 +58,20 @@ const INK = window.INK = {
   memo: {},
   emoji(w) { const e = W.near(w); if (e?.e) return e.e; for (const h of e?.h || []) { const o = W.get(h); if (o?.e) return o.e; } return ''; },
   of(w) { const k = W.n(w); return INK.memo[k] ||= INK.trace(INK.emoji(w)) || INK.scribble(k); },
+  /* 컴퓨터마다 다른 그림: 같은 낱말이라도 고르는 모양, 방향, 기울기, 크기, 자리, 색, 굵기가 저마다 다름.
+     서툴수록 큰 모양 몇 개만 비뚤게 그리고, 잘할수록 자세히 그림. L=획 목록이나 낱말, W0·H0=종이 크기 */
+  mine(w, W0, H0, seed = '') { const e = W.near(w), alt = (e?.h || []).map(h => W.get(h)?.e).filter(Boolean), z = B.hash(B.sd + seed + w); return INK.rough(alt.length && z < B.sk(.4, .08) ? INK.trace(alt[Math.floor(z * 997) % alt.length]) || INK.of(w) : INK.of(w), W0, H0, B.sd + seed + w); },
+  rough(L, W0, H0, seed, keep = Math.round(B.sk(2, 9) + B.hash(seed + 'n') * 2), calm = false) {
+    let s = Math.floor(B.hash(seed) * 233279); const r = () => (s = (s * 9301 + 49297) % 233280) / 233280, j = v => (r() - .5) * 2 * v; for (let i = 0; i < 5; i++) r();
+    const size = k => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < k.p.length; i += 2) { a = Math.min(a, k.p[i]); b = Math.max(b, k.p[i]); c = Math.min(c, k.p[i + 1]); d = Math.max(d, k.p[i + 1]); } return b - a + d - c; };
+    const z = calm ? 1 + j(B.sk(.26, .07)) : .62 + r() * .5, sx = z * (.88 + r() * .24) * (!calm && r() < .5 ? -1 : 1), sy = z * (.88 + r() * .24), sk = j(calm ? B.sk(.2, .05) : .24), ox = j(W0 * (calm ? B.sk(.07, .015) : .11)), oy = j(H0 * (calm ? B.sk(.06, .015) : .08)), bad = B.sk(1.7, .35) * (.8 + r() * .4), pen = r(), one = ['#16233d', '#c43a56', '#3063b8', '#27804d', '#7b4fc0', '#75664a'][Math.floor(r() * 6)], wide = .75 + r() * .9, skip = r() * B.sk(.35, .05);
+    return [...L].filter(k => !k.e && k.p.length > 3).sort((a, b) => size(b) - size(a)).filter((k, i, A) => !i || Math.abs(size(k) - size(A[i - 1])) > W0 * .02).filter((k, i) => !i || r() > skip).slice(0, keep).map(k => {
+      const n = k.p.length / 2, big = size(k) / W0, m = Math.max(3, Math.min(n, Math.round((5 + big * 7) * B.sk(.9, 2.4)))), q = [], amp = W0 * (.006 + .014 * Math.min(1, big)) * bad, end = m > 6 ? m - r() * .7 * bad : m;
+      for (let i = 0; i <= m; i++) { const t = Math.min(n - 1, Math.round(Math.min(i, end) / m * (n - 1))), x = k.p[t * 2] - W0 / 2, y = k.p[t * 2 + 1] - H0 / 2; q.push([Math.max(10, Math.min(W0 - 10, x * sx + y * sk + W0 / 2 + ox + j(amp))), Math.max(10, Math.min(H0 - 10, y * sy + H0 / 2 + oy + j(amp)))]); }
+      const p = [Math.round(q[0][0]), Math.round(q[0][1])]; for (let i = 0; i < q.length - 1; i++) { const a = q[Math.max(0, i - 1)], b = q[i], c = q[i + 1], d = q[Math.min(q.length - 1, i + 2)]; for (const t of [.25, .5, .75, 1]) p.push(...[0, 1].map(v => Math.round(.5 * (2 * b[v] + (c[v] - a[v]) * t + (2 * a[v] - 5 * b[v] + 4 * c[v] - d[v]) * t * t + (3 * b[v] - a[v] - 3 * c[v] + d[v]) * t * t * t)))); }
+      return { ...k, c: pen < .45 ? k.c : pen < .75 ? '#16233d' : one, w: Math.round((k.w || 9) * wide), p };
+    });
+  },
   scribble(k) { let s = 7; for (const c of k) s = (s * 31 + c.charCodeAt(0)) % 9973; const r = n => (s = (s * 137 + 71) % 9973) % n; return B.range(0, 3).map(() => { const x = 300 + r(400), y = 220 + r(300), a = 60 + r(130), b = 60 + r(110), p = []; for (let t = 0; t <= 24; t++) p.push(Math.round(x + Math.cos(t / 3.8) * a), Math.round(y + Math.sin(t / 3.8) * b)); return { c: '#16233d', w: 9, p }; }); },
   trace(e) {
     if (!e) return null; const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d', { willReadFrequently: true }); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '100px "Apple Color Emoji","Samsung Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.fillText(e, N / 2, N / 2 + 6);

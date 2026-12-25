@@ -6,6 +6,10 @@ const shows = (h, S) => { const r = []; for (let a = 0; a < h.length; a++) for (
 function deal(G) { let c = []; for (let a = 1; a <= 10; a++) for (let b = a + 1; b <= 10; b++) if (!(G.N === 3 && b === 10) && !(G.N === 4 && a === 9 && b === 10)) c.push(K.R(2) ? [a, b] : [b, a]); c = shuffle(c); const n = c.length / G.N; G.D.forEach((d, i) => { d.h = c.slice(i * n, i * n + n); d.ok = false; d.p = 0; d.both = true; }); G.S = []; G.by = -1; G.pass = 0; G.must = false; G.t = (G.rd - 1) % G.N; G.stage = 'side'; }
 const end = (G, free) => { G.D.forEach((d, i) => { d.got = d.p - (i === free ? 0 : d.h.length); d.pts += d.got; }); G.stage = 'end'; };
 const rounds = G => G.cfg.rounds || G.N;
+/* 카드 그림: 서커스 천막 색. 왼쪽 위가 지금 쓰는 숫자, 오른쪽 아래가 뒤집으면 쓰는 숫자 */
+const HU = ['', '#7d8794', '#8e6bbf', '#5a6fd0', '#2f8fd0', '#1ba39a', '#4aa24a', '#b59a16', '#e58a1c', '#dd5a33', '#c92f4e'];
+const cd = (c, o = {}) => { const T = o.s ? 'button' : 'span'; return `<${T} class="sc-c ${o.k || ''} ${o.on ? 'on' : ''}" style="--a:${HU[c[0]]};--b:${HU[c[1]]}" ${o.s ? `data-s="${K.J(o.s)}" aria-pressed="${!!o.on}"` : 'role="img"'} aria-label="${c[0]} (뒤집으면 ${c[1]})"><b>${c[0]}</b><i>${c[1]}</i></${T}>`; };
+document.body.classList.add('b-scout');
 kit({
   lib: { shows, flip },
   key: 'scout', title: '스카우트', min: 3, max: 5,
@@ -25,17 +29,18 @@ kit({
     }
   },
   score: G => ({ label: `${G.rd}/${rounds(G)}라운드`, each: G.players.map((p, i) => [p.name, G.D[i].pts]) }),
-  view: (G, i) => ({ h: G.D[i].h, ok: G.D[i].ok, S: G.S, by: G.by, both: G.D[i].both, must: G.must, D: G.D.map(d => [d.h.length, d.p, d.got]), sim: G.stage === 'side', go: G.rd >= rounds(G) ? '최종 결과 보기' : '다음 라운드' }),
+  view: (G, i) => ({ h: G.D[i].h, ok: G.D[i].ok, S: G.S, by: G.by, both: G.D[i].both, must: G.must, pts: G.D.map(d => d.pts), D: G.D.map(d => [d.h.length, d.p, d.got]), sim: G.stage === 'side', go: G.rd >= rounds(G) ? '최종 결과 보기' : '다음 라운드' }),
   html(V, u) {
-    const m = u.m, cd = (c, o = {}) => u.c(c[0], { u: c[1], c: ['', 'w', 'b', 'b', 't', 'g', 'g', 'y', 'o', 'r', 'r'][c[0]], ...o });
-    if (V.over) return ''; if (V.stage === 'side') return `<h2>어느 쪽으로 할까요?</h2><p>카드 순서는 바꿀 수 없어요. 큰 숫자가 쓰이는 숫자예요.</p>${V.ok ? '<p><b>정했어요.</b></p>' + u.row(V.h.map(c => cd(c))) : u.box('이대로', u.row(V.h.map(c => cd(c, { k: 'sm' }))) + u.btn('이대로 하기', { do: 'side', f: false }, { k: 'sub wide' })) + u.box('뒤집으면', u.row(V.h.map(c => cd(flip(c), { k: 'sm' }))) + u.btn('뒤집기', { do: 'side', f: true }, { k: 'sub wide' }))}`;
-    if (V.stage === 'end') return `<h2>${V.rd}라운드 끝</h2>` + u.ppl(i => `<span>모은 점수 ${V.D[i][1]} · 이번 라운드 <b>${V.D[i][2]}점</b></span>`, []);
-    const my = V.mine, sc = my && !V.must, L = V.S.length, a = m.a, b = m.b ?? a, x = Math.min(a, b), y = Math.max(a, b), sel = a == null ? [] : V.h.slice(x, y + 1), good = a != null && beats(sel, V.S), mode = m.e != null;
-    const stage = u.box(L ? `지금 공연: ${u.nm(V.by)}` : '지금 공연', L ? u.row(V.S.map((c, k) => cd(m.e != null && k === (m.e ? L - 1 : 0) && m.f ? flip(c) : c, { s: sc && (k === 0 || k === L - 1) ? { e: k ? 1 : 0, a: null, b: null } : null, on: mode && k === (m.e ? L - 1 : 0) }))) + (sc ? '<p class="mini">양 끝 카드를 누르면 스카우트할 수 있어요.</p>' : '') : '<p>아직 없어요. 무엇이든 낼 수 있어요.</p>');
+    const m = u.m, st = V.stage, my = V.mine && st === 'play', L = V.S.length, a = m.a, b = m.b ?? a, x = Math.min(a, b), y = Math.max(a, b), sel = a == null ? [] : V.h.slice(x, y + 1), good = a != null && beats(sel, V.S), mode = m.e != null, sc = my && !V.must;
+    const seat = (i, me) => { const [n, p, got] = V.D[i]; return [`<em>${V.pts[i]}점</em>`, `${me && !u.local ? '' : `<div class="sc-n">${K.times(Math.min(12, n), () => '<span class="sc-c back"></span>').join('')}</div>`}<small>손패 ${n}장 · 모은 점수 <b>${p}</b>${st === 'end' ? ` · 이번 라운드 <b>${got > 0 ? '+' : ''}${got}점</b>` : ''}</small>`]; };
+    if (V.over) return u.table({ k: 'sc', seat, mid: '' });
+    if (st === 'side') return u.table({ k: 'sc', seat, now: [], mid: u.msg('손패를 어느 쪽으로 들까요?', '받은 순서는 절대 바꿀 수 없어요. 왼쪽 위의 큰 숫자가 쓰이는 숫자예요.'), act: V.ok ? `<p><b>정했어요.</b> 모두 정하면 시작해요.</p><div class="sc-h">${V.h.map(c => cd(c)).join('')}</div>` : `<div class="sc-two"><div><div class="sc-h">${V.h.map(c => cd(c)).join('')}</div>${u.btn('이대로 들기', { do: 'side', f: false }, { k: 'wide' })}</div><div><div class="sc-h">${V.h.map(c => cd(flip(c))).join('')}</div>${u.btn('위아래로 뒤집어 들기', { do: 'side', f: true }, { k: 'go wide' })}</div></div>` });
+    const show = `<div class="sc-show">${L ? V.S.map((c, k) => { const e = k === 0 || k === L - 1, on = mode && k === (m.e ? L - 1 : 0); return cd(on && m.f ? flip(c) : c, { s: sc && e ? { e: k ? 1 : 0, a: null, b: null, p: null } : null, on, k: sc && e && !mode ? 'end' : '' }); }).join('') : '아직 공연이 없어요'}</div>`;
+    const mid = show + (st === 'end' ? u.msg(`${V.rd}라운드 끝`) : u.msg(V.must ? '이제 공연해요!' : u.mineT(), L ? `${u.nm(V.by)} 님의 공연이에요.${sc && !mode ? ' 양 끝 카드를 누르면 스카우트해요.' : ''}` : '무엇이든 공연할 수 있어요.'));
     const gap = p => `<button class="gap" data-s="${K.J({ p })}" aria-pressed="${m.p === p}" aria-label="${p + 1}번째 자리">＋</button>`;
-    const hand = u.box('내 손패', `<div class="kr">${mode ? gap(0) : ''}${V.h.map((c, k) => cd(c, { s: my && !mode ? (a == null || m.b != null ? { a: k, b: null } : { b: k }) : null, on: a != null && k >= x && k <= y }) + (mode ? gap(k + 1) : '')).join('')}</div>`);
-    const doing = !my ? '' : mode ? `<p>${m.p == null ? '끼울 자리(＋)를 골라요.' : '자리를 골랐어요.'}</p><div class="act">${u.sel(m.f ? '뒤집었어요' : '뒤집기', { f: !m.f }, m.f)}${u.sel('취소', { e: null, p: null }, false)}${u.btn('스카우트', { do: 'scout', e: m.e, f: !!m.f, p: m.p, go: false }, { k: '', dis: m.p == null })}${V.both ? u.btn('스카우트하고 바로 공연', { do: 'scout', e: m.e, f: !!m.f, p: m.p, go: true }, { dis: m.p == null }) : ''}</div>` : `<p class="mini">낼 카드의 처음과 끝을 차례로 눌러요. 한 장이면 하나만 눌러요.</p>${u.btn('공연하기', { do: 'show', a: x, b: y }, { k: 'go wide', dis: !good })}`;
-    return u.turn(V.must ? '이제 공연해요!' : '') + stage + hand + doing + u.ppl(i => `<span class="mini">손패 ${V.D[i][0]}장 · 모은 점수 ${V.D[i][1]}</span>`);
+    const hand = `<div class="sc-h">${mode ? gap(0) : ''}${V.h.map((c, k) => cd(c, { s: my && !mode ? (a == null || m.b != null ? { a: k, b: null } : { b: k }) : null, on: a != null && k >= x && k <= y }) + (mode ? gap(k + 1) : '')).join('')}</div>`;
+    const doing = !my ? '' : mode ? `<p>${m.p == null ? '손패에 끼울 자리(＋)를 골라요.' : '자리를 골랐어요.'}</p><div class="act">${u.sel(m.f ? '뒤집었어요' : '카드 뒤집기', { f: !m.f }, m.f)}${u.sel('취소', { e: null, p: null }, false)}${u.btn('스카우트', { do: 'scout', e: m.e, f: !!m.f, p: m.p, go: false }, { k: '', dis: m.p == null })}${V.both ? u.btn('스카우트하고 공연', { do: 'scout', e: m.e, f: !!m.f, p: m.p, go: true }, { dis: m.p == null }) : ''}</div>` : u.btn(a == null ? '공연할 카드의 처음과 끝을 눌러요' : good ? `${sel.length}장 공연하기` : '지금 공연보다 약해요', { do: 'show', a: x, b: y }, { k: 'go wide', dis: !good });
+    return u.table({ k: 'sc', seat, mid, act: st === 'end' ? '' : hand + doing, now: st === 'play' ? [V.t] : [] });
   },
 });
 }

@@ -52,12 +52,19 @@ function playGame(game) {
   const defaults = () => Object.fromEntries((game.options || []).map(o => [o.key, o.def]));
   const setName = n => { me.name = cut(n, 8); saveMe(); return me.name; };
 
+  /* ---------- 컴퓨터 자리 ---------- 사람이 모자라면 방장 기기가 대신 맡음. 번호는 com으로 시작 */
+  const isCom = id => /^com\d+$/.test(id), BOTOK = () => !!window.BOT?.[game.key], comOn = () => !!S?.host && (S.phase === 'lobby' ? S.players : S.order).some(p => isCom(p.id));
+  function addCom() { if (S.players.length >= MAXP) return; let n = 1; while (S.players.some(p => p.id === 'com' + n)) n++; const nm = FRIENDS.find(f => !S.players.some(p => p.name.replace('(컴)', '') === f)) || '컴퓨터' + n; S.players.push({ id: 'com' + n, name: nm + '(컴)', ...roll() }); }
+  const LV = () => BG.load('bg.lv', 3), roll = (lv = LV()) => window.B ? B.roll(lv, S.players) : {}, relevel = lv => { BG.save('bg.lv', lv); S.players.forEach(p => { if (isCom(p.id)) { delete p.lv; delete p.sk; Object.assign(p, roll(lv)); } }); };
+  const lvSeg = () => `<div><b>컴퓨터 레벨</b><div class="seg">${[1, 2, 3, 4, 5].map(k => `<button type="button" data-lv="${k}" aria-pressed="${k === LV()}">${k}</button>`).join('')}</div><p class="mute" style="margin-top:6px">1이 가장 쉽고 5가 가장 어려워요. 같은 레벨이라도 컴퓨터마다 실력과 버릇이 조금씩 달라요.</p></div>`;
+
   /* ---------- 방장: 상태와 보내기 ---------- */
   const timeLeft = () => S.G?.until ? Math.max(0, S.G.until - Date.now()) : null;
   const names = L => L.map(id => S.players.find(p => p.id === id)?.name || S.order.find(p => p.id === id)?.name).filter(Boolean);
   const roomInfo = () => ({ phase: S.phase, players: S.players, cfg: S.cfg, out: S.out });
   /* 한 라운드가 끝나 쉬는 때(stage가 result나 end): 방에 있는 모두가 '다음'을 눌러야 넘어감. S.nx = { a: 누른 것, ids: 누른 사람 } */
   const resting = () => S.phase === 'play' && !S.local && !game.ownNext && ['result', 'end'].includes(S.G.stage) && !game.pending(S.G).length;
+  const resting0 = () => ['result', 'end', 'over'].includes(S.G.stage);
   const here = () => S.order.filter(p => S.players.some(x => x.id === p.id)).map(p => p.id);
   const pend = () => resting() ? here().filter(id => !S.nx?.ids.includes(id)) : game.pending(S.G);
   function ready(id, a) {
@@ -67,7 +74,7 @@ function playGame(game) {
   function allReady() { if (S.nx?.a && !pend().length) { const { a, ids } = S.nx; S.nx = null; game.act(S.G, ids[0], a); } return true; }
   const viewOf = pid => S.phase === 'play' && S.order.some(p => p.id === pid) ? { ...game.view(S.G, pid), wait: names(pend()), mine: pend().includes(pid), ...(resting() ? { nxAll: [!!S.nx?.ids.includes(pid), here().length - pend().length, here().length] } : {}) } : null;
   const sendTo = p => net?.send({ t: 'v', to: p.id, n: S.n, room: roomInfo(), V: viewOf(p.id), left: timeLeft(), ack: S.acks[p.id] || 0, note: S.notes[p.id] || null });
-  function push() { if (!S?.host || !net) return; sentAt = Date.now(); S.players.forEach(p => p.id !== me.id && sendTo(p)); }
+  function push() { if (!S?.host || !net) return; sentAt = Date.now(); S.players.forEach(p => p.id !== me.id && !isCom(p.id) && sendTo(p)); }
   function changed() { S.n++; persist(); push(); draw(); }
   function doAct(pid, a) {
     if (S.phase !== 'play' || !S.order.some(p => p.id === pid) || !a) return false;
@@ -76,7 +83,7 @@ function playGame(game) {
     return !!r;
   }
   function start() {
-    S.order = S.players.map(p => ({ ...p })); S.phase = 'play'; S.cur = null; S.covered = false; S.pads = {}; S.notes = {}; S.nx = null;
+    S.order = S.players.map(p => ({ ...p })); S.phase = 'play'; S.bm = {}; think = {}; seenN = -1; S.cur = null; S.covered = false; S.pads = {}; S.notes = {}; S.nx = null;
     S.G = game.start(S.order, { ...S.cfg, local: !!S.local }, S.G); changed();
   }
   const toLobby = () => { if (S.vs) { const n = S.players.length, cfg = S.cfg; S = hostState({ setup: true, cfg }); crew(n); status(0); persist(); last = ''; return draw(); } S.phase = 'lobby'; changed(); };
@@ -86,6 +93,7 @@ function playGame(game) {
       if (typeof m.id !== 'string') return; let ch = false;
       if (m.t === 'bye') { if (S.players.some(p => p.id === m.id)) { S.players = S.players.filter(p => p.id !== m.id); if (S.phase === 'play' && resting()) allReady(); changed(); } return; }
       if (m.t !== 'hi') return;
+      if (S.phase === 'lobby' && S.players.length >= MAXP && !S.out.includes(m.id) && !S.players.some(p => p.id === m.id)) { const i = S.players.findLastIndex(p => isCom(p.id)); if (i >= 0) S.players.splice(i, 1); }   // 자리가 없으면 컴퓨터가 비켜 줌
       if (!S.players.some(p => p.id === m.id) && !S.out.includes(m.id) && S.players.length < MAXP) {
         const base = cut(m.name, 8) || '친구'; let name = base, n = 2; while (S.players.some(p => p.name === name)) name = base + n++;
         const was = S.order.find(p => p.id === m.id); S.players.push({ id: m.id, name: was?.name || name }); ch = true;
@@ -110,24 +118,25 @@ function playGame(game) {
   /* ---------- 컴퓨터와 하기 ---------- 나는 방장이고 나머지는 이 기기가 대신 함 */
   let fast = BG.load('bg.fast', false), think = {}, seenN = -1;
   function versus() {
-    const players = S.players.map((p, i) => ({ id: i ? 'com' + i : me.id, name: p.name })), cfg = S.cfg; S = hostState({ vs: true, players, cfg, bm: {} }); think = {}; seenN = -1; paused = false; last = ''; status(0); start();
+    const players = [], cfg = S.cfg; S.players.forEach((p, i) => players.push({ id: i ? 'com' + i : me.id, name: p.name, ...(i ? B.roll(LV(), players) : {}) })); S = hostState({ vs: true, players, cfg, bm: {} }); think = {}; seenN = -1; paused = false; last = ''; status(0); start();
   }
   function vsBar() {
     $('#out').hidden = false; $('#net').innerHTML = `<button class="txt" id="vsp" aria-pressed="${paused}">${paused ? '계속' : '멈춤'}</button> <button class="txt" id="vsf" aria-pressed="${fast}">${fast ? '천천히' : '빠르게'}</button>`;
     $('#vsp').onclick = () => { paused = !paused; vsBar(); }; $('#vsf').onclick = () => { fast = !fast; BG.save('bg.fast', fast); think = {}; vsBar(); };
   }
   function botAct(id, i, brain) {
-    const M = S.bm[id] ||= {}; let a = null, r = false; try { a = brain.act(S.G, i, M, { id, g: game, ids: S.order.map(p => p.id) }); } catch (e) { console.error('bot', game.key, e); a = undefined; }
+    const M = (S.bm ||= {})[id] ||= {}; let a = null, r = false; B.as(S.order[i], id); if (B.r() < B.slip(brain) && !brain.live?.(S.G)) { game.skip(S.G, id); return true; }   // 서툰 컴퓨터의 실수
+    try { a = brain.act(S.G, i, M, { id, g: game, ids: S.order.map(p => p.id) }); } catch (e) { console.error('bot', game.key, e); a = undefined; }
     if (a === null) return false; if (a) { try { r = game.act(S.G, id, a); } catch (e) { console.error(e); r = false; } }
     if (r === true) return true; if (window.BOTLOG) window.BOTLOG(game.key, S.G.stage, JSON.stringify(a), r); if (brain.live) return false; game.skip(S.G, id); return true;   // 잘못된 행동이면 아무거나 골라 멈추지 않게 함
   }
   function bots() {
-    if (!S?.vs || S.phase !== 'play' || paused || busy) return; const brain = window.BOT?.[game.key], now = Date.now(), k = fast ? .35 : 1; if (!brain) return;
-    if (resting()) { const L = pend().filter(id => id !== me.id); if (L.length && !think.rest) think.rest = now + 700 * k; else if (L.length && now > think.rest) { think = {}; L.forEach(id => ready(id)); changed(); } return; } delete think.rest;
-    if (seenN !== S.n) { seenN = S.n; if (brain.see) S.order.forEach((p, i) => p.id !== me.id && brain.see(S.G, i, S.bm[p.id] ||= {})); }
-    const L = (brain.live?.(S.G) ? S.order.map(p => p.id) : pend()).filter(id => id !== me.id); for (const id in think) if (!L.includes(id)) delete think[id];
+    if (!S?.host || S.phase !== 'play' || paused || busy || !comOn()) return; const brain = window.BOT?.[game.key], now = Date.now(), k = fast ? .35 : 1; if (!brain) return;
+    if (resting()) { const L = pend().filter(isCom); if (L.length && !think.rest) think.rest = now + 700 * k; else if (L.length && now > think.rest) { think = {}; L.forEach(id => ready(id)); changed(); } return; } delete think.rest;
+    if (seenN !== S.n) { seenN = S.n; if (brain.see) S.order.forEach((p, i) => isCom(p.id) && (B.as(p, p.id), brain.see(S.G, i, S.bm[p.id] ||= {}))); }
+    const L = (brain.live?.(S.G) ? S.order.map(p => p.id) : pend()).filter(isCom); for (const id in think) if (!L.includes(id)) delete think[id];
     for (const id of shuffle(L)) {
-      const i = S.order.findIndex(p => p.id === id); if (!(id in think)) think[id] = now + (brain.delay ? brain.delay(S.G, i) : 900 + Math.random() * 900) * k;
+      const i = S.order.findIndex(p => p.id === id); if (!(id in think)) { B.as(S.order[i], id); think[id] = now + (brain.delay ? brain.delay(S.G, i) : 900 + Math.random() * 900) * k * (brain.live?.(S.G) ? 1 : B.pace(brain)); }
       else if (now >= think[id]) { delete think[id]; if (botAct(id, i, brain)) return changed(); think[id] = now + 450 * k; }
     }
   }
@@ -154,7 +163,7 @@ function playGame(game) {
   /* ---------- 처음, 대기실, 설정 ---------- */
   const cleanCode = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   const rulesBox = open => `<details class="rules surf" ${open ? 'open' : ''}><summary>게임 방법</summary><ol>${game.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ol></details>`;
-  const optBox = cfg => (game.options || []).map(o => `<div><b>${esc(o.label)}</b><div class="seg">${o.values.map(([v, t]) => `<button type="button" data-o="${o.key}" data-v="${esc(v)}" aria-pressed="${cfg[o.key] === v}">${esc(t)}</button>`).join('')}</div></div>`).join('');
+  const optBox = cfg => (game.options || []).filter(o => !o.when || o.when(cfg)).map(o => `<div><b>${esc(o.label)}</b><div class="seg">${o.values.map(([v, t]) => `<button type="button" data-o="${o.key}" data-v="${esc(v)}" aria-pressed="${cfg[o.key] === v}">${esc(t)}</button>`).join('')}</div></div>`).join('');
   const wireOpt = () => app.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const o = game.options.find(x => x.key === b.dataset.o); S.cfg[o.key] = o.values.find(x => String(x[0]) === b.dataset.v)[0]; if (!SIM) BG.save(KEY + '.cfg', S.cfg); S.local || S.setup ? (persist(), last = '', draw()) : changed(); });
   function menu(msg = '') {
     if (game.demo) { S = hostState({ setup: true, solo: BG.load('bg.solo', false) }); crew(START); status(0); return draw(); }
@@ -174,18 +183,22 @@ function playGame(game) {
     }
     $('#f').onsubmit = e => { e.preventDefault(); if (!named()) return; const c = cleanCode($('#code').value); c.length === 6 ? join(c) : err('방 코드 6자리를 써 주세요.'); };
   }
-  const crew = n => { const old = S.players, nm = (me.name && me.name !== '나' ? me.name : '민준'); S.players = Array.from({ length: n }, (_, i) => old[i] && i < old.length && old[i].id.startsWith('p') ? old[i] : { id: 'p' + i, name: i ? FRIENDS.filter(f => f !== nm)[i - 1] : nm }); };
+  const crew = n => { const old = S.players.filter(p => !isCom(p.id)), nm = (me.name && me.name !== '나' ? me.name : '민준'); S.players = Array.from({ length: n }, (_, i) => old[i] && i < old.length && old[i].id.startsWith('p') ? old[i] : { id: 'p' + i, name: i ? FRIENDS.filter(f => f !== nm)[i - 1] : nm }); };
   function setupScreen() {                        // 태블릿 한 대로 하기, 혼자 연습하기의 시작 전 화면
     const n = S.players.length, top = app.scrollTop, cnt = []; for (let i = game.min; i <= Math.min(game.max, 10); i++) cnt.push(i);
     app.innerHTML = `<div class="box"><div><h2>${S.local ? '태블릿 한 대로 하기' : '혼자 연습하기'}</h2><p class="mute">${S.local ? '차례가 된 사람에게 태블릿을 넘기며 해요. 시간제한은 없어요.' : S.solo ? `태블릿 ${n}대를 한 화면에 나눠 놓고 모두 직접 조작해요. 실제 게임과 똑같이 움직여요.` : `나는 한 사람만 맡고, 나머지 ${n - 1}명은 컴퓨터가 규칙에 맞게 알아서 해요.`}</p></div>
       ${S.local ? '' : `<div><b>연습 방식</b><div class="seg"><button type="button" data-vs="1" aria-pressed="${!S.solo}">컴퓨터와 하기</button><button type="button" data-vs="0" aria-pressed="${!!S.solo}">모두 내가 하기</button></div></div>`}
       ${game.demo ? `<div><b>디자인</b><div class="seg"><button data-ds="glass" aria-pressed="${document.documentElement.dataset.design !== 'clay'}">글래스모피즘</button><button data-ds="clay" aria-pressed="${document.documentElement.dataset.design === 'clay'}">클레이</button></div></div>` : ''}
       <div><b>인원</b><div class="seg" style="flex-wrap:wrap">${cnt.map(x => `<button type="button" style="flex:1 0 44px" data-n="${x}" aria-pressed="${x === n}">${x}명</button>`).join('')}</div></div>
+      ${S.local && BOTOK() ? `<div><b>이 중 컴퓨터</b><div class="seg" style="flex-wrap:wrap">${Array.from({ length: n }, (_, k) => `<button type="button" style="flex:1 0 44px" data-cm="${k}" aria-pressed="${k === S.players.filter(p => isCom(p.id)).length}">${k ? k + '명' : '없음'}</button>`).join('')}</div></div>` : ''}
+      ${(S.local ? S.players.some(p => isCom(p.id)) : !S.solo) ? lvSeg() : ''}
       ${S.local ? `<div><b>이름</b><div class="names" style="margin-top:8px">${S.players.map((p, i) => `<input class="in" id="nm${i}" maxlength="8" autocomplete="off" aria-label="${i + 1}번 이름" value="${esc(p.name)}">`).join('')}</div></div>` : ''}
       ${optBox(S.cfg)}<button class="btn go wide" id="go">${S.local ? '게임 시작' : '연습 시작'}</button>${rulesBox()}</div>`;
     app.scrollTop = top; wireOpt();
     app.querySelectorAll('[data-ds]').forEach(b => b.onclick = () => { BG.applyDesign(b.dataset.ds); BG.save('bg.settings', { design: b.dataset.ds }); last = ''; draw(); });
     app.querySelectorAll('[data-vs]').forEach(b => b.onclick = () => { S.solo = b.dataset.vs === '0'; BG.save('bg.solo', S.solo); last = ''; persist(); draw(); });
+    app.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { relevel(+b.dataset.lv); last = ''; persist(); draw(); });
+    app.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { const k = +b.dataset.cm, n = S.players.length; S.players = S.players.filter(p => !isCom(p.id)); crew(n); S.players.length = n - k; for (let i = 0; i < k; i++) addCom(); last = ''; persist(); draw(); });
     app.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { crew(+b.dataset.n); last = ''; persist(); draw(); });
     S.players.forEach((p, i) => { const x = $('#nm' + i); if (x) x.onchange = () => { p.name = cut(x.value, 8) || (i + 1) + '번'; persist(); }; });
     $('#go').onclick = () => { S.players.forEach((p, i) => { const x = $('#nm' + i); if (x) p.name = cut(x.value, 8) || (i + 1) + '번'; }); S.local ? start() : S.solo ? split() : versus(); };
@@ -194,11 +207,13 @@ function playGame(game) {
     const P = room.players, n = P.length, host = S.host, top = app.scrollTop; let qr = '';
     if (host && !SIM) { const q = qrcode(0, 'M'); q.addData(PAGE + '#' + S.code); q.make(); qr = q.createSvgTag({ scalable: true, margin: 0 }); }
     app.innerHTML = `<div class="box">${SIM ? '' : `<div class="invite">${host ? `<div class="qr">${qr}</div>` : ''}<div><p>방 코드</p><p class="codeview">${esc(S.code)}</p><p class="mute">${host ? 'QR을 카메라로 비추거나 코드를 입력하면 들어와요.' : '방장이 순서를 정하고 시작할 때까지 기다려요.'}</p></div></div>`}
-      <div><h3 style="font-size:20px;margin-bottom:8px">순서 (${n}명)</h3><ol class="list">${P.map((p, i) => `<li class="surf"><span class="n">${i + 1}</span><b>${esc(p.name)}${p.id === me.id ? ' (나)' : ''}</b>${host ? `<button class="ic" data-m="${i},-1" aria-label="${esc(p.name)} 위로" ${i ? '' : 'disabled'}>▲</button><button class="ic" data-m="${i},1" aria-label="${esc(p.name)} 아래로" ${i < n - 1 ? '' : 'disabled'}>▼</button>${p.id !== me.id ? `<button class="ic" data-k="${i}" aria-label="${esc(p.name)} 내보내기">✕</button>` : ''}` : ''}</li>`).join('')}</ol></div>
+      <div><h3 style="font-size:20px;margin-bottom:8px">순서 (${n}명)</h3><ol class="list">${P.map((p, i) => `<li class="surf"><span class="n">${i + 1}</span><b>${esc(p.name)}${p.id === me.id ? ' (나)' : ''}</b>${p.lv ? host ? `<select class="lvsel" data-l="${i}" aria-label="${esc(p.name)} 레벨">${[1, 2, 3, 4, 5].map(k => `<option value="${k}" ${k === p.lv ? 'selected' : ''}>레벨 ${k}</option>`).join('')}</select>` : `<span class="mute">레벨 ${p.lv}</span>` : ''}${host ? `<button class="ic" data-m="${i},-1" aria-label="${esc(p.name)} 위로" ${i ? '' : 'disabled'}>▲</button><button class="ic" data-m="${i},1" aria-label="${esc(p.name)} 아래로" ${i < n - 1 ? '' : 'disabled'}>▼</button>${p.id !== me.id ? `<button class="ic" data-k="${i}" aria-label="${esc(p.name)} 내보내기">✕</button>` : ''}` : ''}</li>`).join('')}</ol></div>
+      ${host && BOTOK() && n < MAXP ? `<div class="surf addcom"><p><b>사람이 모자라나요?</b><br><span class="mute">컴퓨터가 빈자리를 맡아 함께 해요.</span></p><button class="btn" id="com">컴퓨터 추가</button></div>` : ''}
       ${host ? `${optBox(S.cfg)}<button class="btn go wide" id="go" ${n < game.min ? 'disabled' : ''}>${n < game.min ? `${game.min}명부터 할 수 있어요` : '게임 시작'}</button>` : ''}${rulesBox()}</div>`;
-    app.scrollTop = top; if (!host) return; wireOpt(); $('#go').onclick = start;
+    app.scrollTop = top; if (!host) return; wireOpt(); $('#go').onclick = start; if ($('#com')) $('#com').onclick = () => { addCom(); changed(); };
+    app.querySelectorAll('[data-l]').forEach(x => x.onchange = () => { const p = S.players[+x.dataset.l], lv = +x.value; BG.save('bg.lv', lv); delete p.lv; Object.assign(p, roll(lv)); changed(); });
     app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const [i, d] = b.dataset.m.split(',').map(Number); [S.players[i], S.players[i + d]] = [S.players[i + d], S.players[i]]; changed(); });
-    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const p = S.players.splice(+b.dataset.k, 1)[0]; S.out.push(p.id); net?.send({ t: 'no', to: p.id, out: true }); changed(); });
+    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const p = S.players.splice(+b.dataset.k, 1)[0]; if (!isCom(p.id)) { S.out.push(p.id); net?.send({ t: 'no', to: p.id, out: true }); } changed(); });
   }
 
   /* ---------- 게임 화면 ---------- */
@@ -232,7 +247,7 @@ function playGame(game) {
     let V, who = me.id;
     if (S.host) until = S.local ? 0 : S.G.until || 0;
     if (S.local) {                                // 한 대로 하기: 할 일이 있는 다음 사람에게 넘김
-      const P = game.pending(S.G); if (!P.length) { S.cur = S.cur && S.order.some(p => p.id === S.cur) ? S.cur : S.order[0].id; S.covered = false; }
+      const P = game.pending(S.G).filter(id => !isCom(id)); if (!P.length) { S.cur = S.cur && S.order.some(p => p.id === S.cur) ? S.cur : S.order[0].id; S.covered = S.covered && !resting0(); if (!game.pending(S.G).length) S.covered = false; }
       else if (!P.includes(S.cur)) { const i = S.order.findIndex(p => p.id === S.cur), L = [...S.order.slice(i + 1), ...S.order.slice(0, i + 1)]; S.cur = L.find(p => P.includes(p.id)).id; S.covered = !game.open; persist(); }
       who = S.cur;
       if (S.covered) {
@@ -253,13 +268,13 @@ function playGame(game) {
     const kept = {}, same = app.dataset.k === who + '|' + (V.k ?? ''); if (same) app.querySelectorAll('input[id],textarea[id]').forEach(i => kept[i.id] = i.value);
     const foc = document.activeElement?.id, top = same ? app.scrollTop : 0; last = sig; app.dataset.k = who + '|' + (V.k ?? '');
     const others = V.quiet && !V.nxAll ? [] : V.wait.filter(x => !(V.mine && V.wait.length === 1));
-    app.innerHTML = `<div class="g">${game.html(V, api)}${V.over ? overHtml() : others.length && !S.local ? `<div class="wait"><span>기다리는 사람: ${others.map(esc).join(', ')}</span>${S.host && !S.vs ? '<button class="txt" id="skip">응답이 없으면 건너뛰기</button>' : ''}</div>` : ''}</div>`;
+    app.innerHTML = `<div class="g">${game.html(V, api)}${V.over ? overHtml() : others.length && !S.local ? `<div class="wait"><span>기다리는 사람: ${others.map(esc).join(', ')}</span>${S.host && !S.vs && pend().some(id => id !== me.id && !isCom(id)) ? '<button class="txt" id="skip">응답이 없으면 건너뛰기</button>' : ''}</div>` : ''}</div>`;
     for (const id in kept) { const i = document.getElementById(id); if (i && !i.value) i.value = kept[id]; }
     game.wire?.(app, V, api);
     if (V.nxAll) { const b = $(`#next, [data-a*='"do":"next"']`), [did, k, n] = V.nxAll; if (b) { b.disabled = did; b.textContent = `${did ? '눌렀어요' : b.textContent} (${k}/${n}명)`; b.insertAdjacentHTML('afterend', '<p class="mute">모두 눌러야 넘어가요.</p>'); } }
     app.scrollTop = top; if (same && foc && kept[foc] !== undefined) document.getElementById(foc)?.focus({ preventScroll: true });
     if ($('#again')) { $('#again').onclick = start; $('#lob').onclick = toLobby; }
-    if ($('#skip')) $('#skip').onclick = async () => { const rest = resting(), rn = S.nx?.a ? JSON.stringify(S.nx.a) : '', P = pend().filter(id => id !== me.id); if (P.length && await BG.confirm('건너뛸까요?', `${names(P).join(', ')} 님의 차례를 넘겨요.`, '건너뛰기')) { if (rest !== resting() || rest && rn && S.nx?.a && rn !== JSON.stringify(S.nx.a)) return; P.forEach(id => { if (rest) resting() && ready(id); else if (game.pending(S.G).includes(id)) game.skip(S.G, id); }); changed(); } };
+    if ($('#skip')) $('#skip').onclick = async () => { const rest = resting(), rn = S.nx?.a ? JSON.stringify(S.nx.a) : '', P = pend().filter(id => id !== me.id && !isCom(id)); if (P.length && await BG.confirm('건너뛸까요?', `${names(P).join(', ')} 님의 차례를 넘겨요.`, '건너뛰기')) { if (rest !== resting() || rest && rn && S.nx?.a && rn !== JSON.stringify(S.nx.a)) return; P.forEach(id => { if (rest) resting() && ready(id); else if (game.pending(S.G).includes(id)) game.skip(S.G, id); }); changed(); } };
     clock();
   }
   const overHtml = () => S.host ? `<button class="btn go wide" id="again">한 판 더</button><button class="btn sub wide" id="lob">${S.local || S.vs ? '설정으로' : '대기실로 (순서·설정 바꾸기)'}</button>` : '<p class="mute">방장이 다음 판을 시작하면 자동으로 넘어가요.</p>';

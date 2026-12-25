@@ -41,12 +41,13 @@ const S = `얼음 냉장고 가을바람 미지근한물 목욕물 끓는물 용
 가만히있기 멍때리기 공기놀이 술래잡기 물놀이 놀이공원 우주여행
 욕하기 손톱물어뜯기 늦잠 군것질 메모하기 책읽기 인사하기`.split('\n').map(l => l.split(' ')), at = (n, k) => 7 + k * 86 / (n - 1);
 BOT.wavelength = {
+  words: 1,
   delay: G => G.stage === 'clue' ? 4000 + B.R(2500) : 2500 + B.R(3500),
   act(G, i, M, { g }) {
     const q = g.lib.Q.findIndex(x => x[0] === G.q[0]), L = S[q] || [];
-    if (G.stage === 'clue') { const k = B.best(L.map((_, k) => k), k => -Math.abs(at(L.length, k) - G.aim), 3), t = L[k]; return { do: 'clue', t: t && !G.q.some(z => W.n(t).includes(W.n(z))) ? t : '중간쯤이에요' }; }
-    let k = L.findIndex(t => W.same(t, G.clue)); if (k < 0) k = L.findIndex(t => W.rel(G.clue, t) > .5); let v = k >= 0 ? at(L.length, k) + (B.r() + B.r() + B.r() - 1.5) * 15 : null;
-    if (v == null) { const c = W.n(G.clue); v = /중간|보통/.test(c) ? 50 : c.includes('아주') || c.includes('제일') ? 85 : G.aim + (B.r() + B.r() + B.r() - 1.5) * 34; }   // 표에 없는 사람의 힌트는 정확히 읽지 못해 어림잡음
+    if (G.stage === 'clue') { const k = B.best(L.map((_, k) => k), k => -Math.abs(at(L.length, k) - G.aim) + B.my('c' + L[k]) * B.sk(18, 4), 3), t = L[k]; return { do: 'clue', t: t && !G.q.some(z => W.n(t).includes(W.n(z))) ? t : '중간쯤이에요' }; }
+    let k = L.findIndex(t => W.same(t, G.clue)); if (k < 0) k = L.findIndex(t => W.rel(G.clue, t) > .5); let v = k >= 0 ? at(L.length, k) + (B.r() + B.r() + B.r() - 1.5) * B.sk(27, 5) + (B.my('w' + G.clue) - .5) * B.sk(22, 4) : null;
+    if (v == null) { const c = W.n(G.clue); v = /중간|보통/.test(c) ? 50 : c.includes('아주') || c.includes('제일') ? 85 : G.aim + (B.r() + B.r() + B.r() - 1.5) * B.sk(46, 20); }   // 표에 없는 사람의 힌트는 정확히 읽지 못해 어림잡음
     return { do: 'v', v: Math.round(B.clamp(v, 0, 100)) };
   },
 };

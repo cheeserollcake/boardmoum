@@ -9,19 +9,19 @@ const flip = G => { G.card = G.deck.pop() ?? 0; G.pot = 0; if (!G.card) K.finish
 const HUE = [[3, 60, 180, 226], [10, 42, 158, 218], [12, 116, 180, 48], [16, 178, 196, 32], [20, 242, 178, 30], [23, 240, 138, 30], [25, 234, 90, 30], [28, 218, 44, 42], [31, 138, 42, 128], [35, 88, 40, 138]];
 const hue = n => { const k = Math.max(1, HUE.findIndex(h => h[0] >= n)), a = HUE[k - 1], b = HUE[k], t = (n - a[0]) / (b[0] - a[0]); return [1, 2, 3].map(i => Math.round(a[i] + (b[i] - a[i]) * t)).join(','); };
 const R = 1.52;                                            // 카드 세로/가로
-const card = (n, k = '') => { const t = n === 6 || n === 9 ? n + '.' : n; return `<span class="nt-c ${k}" data-c="${n}" style="--h:${hue(n)}" role="img" aria-label="${n}"><i>${t}</i><i>${t}</i><b>${t}</b><b>${t}</b><i>${t}</i><i>${t}</i></span>`; };
+const card = (n, k = '') => { const t = n === 6 || n === 9 ? n + '.' : n; return `<span class="nt-c ${k}" data-c="${n}" style="--h:${hue(n)}" role="img" aria-label="${n}"><i>${t}</i><i>${t}</i><b>${t}</b><i>${t}</i><i>${t}</i></span>`; };
 
 // 코인 더미: 적으면 흩어 놓고, 많으면 가운데가 높은 더미로 쌓음. 단위는 코인 반지름 10
-const FLAT = [[0, 0], [19, 7], [-4, 13], [21, -7], [38, 2], [15, 20]], HEAP = [[0, 0, 5], [-20, 3, 3.4], [20, 2, 3.6], [-9, 12, 3], [11, 13, 2.6], [-11, -10, 3.4], [11, -11, 3], [-30, -8, 1.4], [31, 13, 1.2], [-28, 15, 1.2], [32, -9, 1.3]];
+const FLAT = [[0, 0], [23, 4], [-7, 15], [16, 19], [40, 16]], HEAP = [[0, 0, 5], [-20, 3, 3.4], [20, 2, 3.6], [-9, 12, 3], [11, 13, 2.6], [-11, -10, 3.4], [11, -11, 3], [-30, -8, 1.4], [31, 13, 1.2], [-28, 15, 1.2], [32, -9, 1.3]];
 const heap = n => {
   let S;
   if (n <= 5) S = FLAT.slice(0, n).map(([x, y]) => [x, y, 1]);
   else { S = HEAP.slice(0, Math.min(11, 3 + Math.floor(n / 3))).map(p => [...p, 0]); for (let i = 0; i < n; i++) S.reduce((a, b) => (b[3] + 1) / b[2] < (a[3] + 1) / a[2] - 1e-9 ? b : a)[3]++; S = S.filter(p => p[3]).map(([x, y, , h]) => [x, y, h]); }
   S.sort((a, b) => a[1] - b[1]); let g = '', x0 = 0, x1 = 0, y0 = 0, y1 = 0;
   for (const [x, y, h] of S) {
-    g += `<ellipse cx="${x + 2.5}" cy="${y + 4}" rx="11" ry="7" fill="#000" opacity=".2"/>`;
-    for (let k = 0; k < h; k++) { const X = x + (h > 1 ? Math.sin(k * 2.3 + x) * .9 : 0), Y = y - k * 3.8; g += `<g transform="translate(${X.toFixed(1)} ${Y.toFixed(1)})"><path d="M-10 -.5v3.4a10 6.4 0 0 0 20 0v-3.4z" fill="#0c0c10"/><path d="M-9.4 3.4a10 6.4 0 0 0 18.8 0" fill="none" stroke="#5b5d69" stroke-width=".7"/><ellipse rx="10" ry="6.4" cy="-.5" fill="#2b2c34" stroke="#6d707d" stroke-width=".7"/><ellipse rx="6.6" ry="4" cy="-.3" fill="#1c1d23" stroke="#4b4d58" stroke-width=".7"/><path d="M-7.6 -2.6a8.6 5.3 0 0 1 8 -2.7" fill="none" stroke="#c9ccd8" stroke-width="1" stroke-linecap="round" opacity=".75"/></g>`; }
-    x0 = Math.min(x0, x - 12); x1 = Math.max(x1, x + 14); y0 = Math.min(y0, y - h * 3.8 - 4); y1 = Math.max(y1, y + 12);
+    g += `<ellipse cx="${x + 1.5}" cy="${y + 3.2}" rx="10.4" ry="6.6" fill="#000" opacity=".2"/>`;
+    for (let k = 0; k < h; k++) { const X = x + (h > 1 ? Math.sin(k * 2.3 + x) * .9 : 0), Y = y - k * 3.2; g += `<g transform="translate(${X.toFixed(1)} ${Y.toFixed(1)})"><path d="M-10 0v2a10 6.4 0 0 0 20 0v-2z" fill="#08080b"/><ellipse rx="10" ry="6.4" fill="#34363f"/>${k === h - 1 ? '<path d="M0 -3.600L1.300 -1.300L5 -1L2.200 .6L3.100 3L0 1.700L-3.100 3L-2.200 .6L-5 -1L-1.300 -1.300Z" fill="#8b8f9d"/>' : ''}</g>`; }
+    x0 = Math.min(x0, x - 12); x1 = Math.max(x1, x + 14); y0 = Math.min(y0, y - h * 3.2 - 5); y1 = Math.max(y1, y + 12);
   }
   return { g, x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
 };
@@ -43,31 +43,36 @@ const place = (el, V, base, move) => {
   const W = T.clientWidth, H = T.clientHeight, N = V.P.length, land = W > H * 1.15, P = {}, at = (e, x, y, w, r, z) => { P[e.dataset.c] = [x, y, w, r]; e.style.cssText += `;width:${w}px;font-size:${w}px;left:${x}px;top:${y}px;transform:translate(-50%,-50%) rotate(${r}deg);z-index:${z}`; };
   const pad = Math.max(7, W * .014), mw = Math.min(H * .185, W * .19, 128), ow = Math.min(H * (land ? .125 : .105), W * .135, 92), cw = Math.min(H * .19, W * .23, 138), od = ow * R, mh = mw * R;
   const lay = SEAT[N - 1], at0 = [], top = [...lay].filter(c => c === 't').length, tH = top ? od + pad * 2 : pad, bY = H - pad - mh, side = Math.max(od * (land ? 1.45 : 1.3), 74), si = land ? Math.min(W * .12, 130) : 0, chips = {}, cnt = { l: 0, r: 0, t: 0 };
+  const zone = (i, x, y, w, h) => { T.querySelector(`[data-z="${i}"]`).style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`; };
   const info = (i, x, y, w, h, row) => { const e = T.querySelector(`[data-p="${i}"]`), n = V.chip[i]; e.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`; e.classList.toggle('row', !!row); e.querySelector('.nt-h').innerHTML = coins(n, row ? w * .5 : w - 6, h - (row ? 4 : 24), i === base ? (land ? 2 : 1.35) : land ? 1.5 : 1.05); chips[i] = [x + w / 2, y + h / 2]; };
   const put = (i, x, y, len, deep, w, rot) => {            // x, y는 자리의 가운데. 가로 len, 세로 deep인 판을 rot만큼 돌림
     const { W: cW, rows } = pack(V.C[i], len, deep, w), c = Math.cos(rot * Math.PI / 180), s = Math.sin(rot * Math.PI / 180), h = cW * R; let z = 60;
     rows.forEach((r, k) => { const dy = (k - (rows.length - 1) / 2) * (h + 4); r.forEach(([g, gx, st]) => g.forEach((n, j) => { const dx = gx - r.w / 2 + cW / 2 + j * st; at(T.querySelector(`[data-c="${n}"]`), x + dx * c - dy * s, y + dx * s + dy * c, cW, rot, z--); })); });
   };
   // 나
-  const mi = Math.min(W * .27, 190); info(base, W - pad - mi, bY, mi, mh); put(base, (W - mi - pad) / 2 + pad / 2, bY + mh / 2, W - mi - pad * 3, mh, mw, 0);
+  const mi = Math.min(W * .27, 190); zone(base, pad / 2, bY - pad / 2, W - pad, mh + pad); info(base, W - pad - mi, bY, mi, mh); put(base, (W - mi - pad) / 2 + pad / 2, bY + mh / 2, W - mi - pad * 3, mh, mw, 0);
   // 다른 사람
   const n = { l: 0, r: 0 }; for (const c of lay) if (c !== 't') n[c]++;
   [...lay].forEach((c, k) => {
     const i = (base + k + 1) % N;
-    if (c === 't') { const w = (W - pad) / top, x = pad + cnt.t++ * w, iw = Math.min(w * .36, 120); info(i, x, pad, iw, od); put(i, x + iw + (w - iw - pad) / 2, pad + od / 2, w - iw - pad, od, ow, 180); return; }
+    if (c === 't') { const w = (W - pad) / top, x = pad + cnt.t++ * w, iw = Math.min(w * .36, 120); zone(i, x - pad / 2 + 1, pad / 2, w - 2, od + pad); info(i, x, pad, iw, od); put(i, x + iw + (w - iw - pad) / 2, pad + od / 2, w - iw - pad, od, ow, 180); return; }
     const all = bY - tH - pad, h = all / n[c], j = cnt[c]++, y = tH + (c === 'l' ? n.l - 1 - j : j) * h, x = c === 'l' ? pad : W - pad - side, ih = Math.min(h * .36, 62);
+    zone(i, c === 'l' ? pad / 2 : W - pad * 1.5 - side - si, y - 1, side + si + pad + (land ? 2 : 0), h - 4);
     if (land) { const ix = c === 'l' ? pad : W - pad - si; info(i, ix, y + Math.max(0, (h - 110) / 2), si, Math.min(h - 4, 110)); put(i, c === 'l' ? pad + si + 6 + side / 2 : W - pad - si - 6 - side / 2, y + (h - 6) / 2, h - 10, side, ow, c === 'l' ? 90 : -90); return; }
     info(i, x, y, side, ih); put(i, x + side / 2, y + ih + (h - ih - 8) / 2, h - ih - 12, side, ow, c === 'l' ? 90 : -90);
   });
-  // 가운데: 카드와 그 옆의 코인
-  const cy = (tH + bY) / 2, room = W - (side + si + pad * 2) * 2, gap = Math.min(14, W * .02), pw = Math.min(150, room - cw - gap - 4), mid = T.querySelector('.nt-t>.mid'), pot = T.querySelector('.nt-pot'), left = T.querySelector('.nt-left');
-  if (mid) at(mid, W / 2 + (pw + gap) / 2, cy - 8, cw, 0, 70);
-  pot.style.cssText = `left:${W / 2 - (cw + gap) / 2}px;top:${cy - 8}px;width:${pw}px;height:${cw * R}px`; pot.innerHTML = V.card ? coins(V.pot, pw, cw * R - 26, land ? 2 : 1.4) + `<b>${V.pot ? V.pot + '개' : ''}</b>` : ''; left.style.cssText = `left:${W / 2 + (pw + gap) / 2}px;top:${cy - 6 + cw * R / 2}px`;
-  const pc = [W / 2 - (cw + gap) / 2, cy - 8], now = { P, chip: [...V.chip], pot: V.pot, W, H, base, chips, pc };
+  // 가운데: 덮인 더미에서 한 장을 꺼내 펼침. 더미의 두께가 남은 장수. 코인은 넓으면 옆에, 좁으면 아래에
+  const cy = (tH + bY) / 2, room = W - (side + si + pad * 2) * 2, gap = Math.min(16, W * .022), th = V.left * Math.min(1.1, cw / 110), dw = Math.min(cw, (room - gap - (land ? 60 : 0)) * .48 - th * .5), mw2 = Math.min(cw, dw * 1.08), dh = dw * R, ph = land ? dh : Math.min(74, Math.max(40, bY - tH - dh - 66)), pw = land ? Math.min(150, room - dw - mw2 - gap * 2 - th) : Math.min(room, 170);
+  const x0 = W / 2 - (dw + th + gap + mw2 + (land ? gap + pw : 0)) / 2, y0 = land ? cy - 6 : cy - ph / 2 - 6, dk = T.querySelector('.nt-dk'), mid = T.querySelector('.nt-t>.mid'), pot = T.querySelector('.nt-pot'), left = T.querySelector('.nt-left');
+  const mx = x0 + dw + th + gap + mw2 / 2, px = land ? mx + mw2 / 2 + gap + pw / 2 : W / 2, py = land ? y0 : y0 + dh / 2 + 24 + ph / 2, dc = [x0 + dw / 2 + th, y0 - th / 2, dw, 0];
+  if (mid) at(mid, mx, y0, mw2, 0, 70);
+  dk.style.cssText = `left:${x0}px;top:${y0 - dh / 2 + th / 2}px;width:${dw}px;height:${dh}px;font-size:${dw}px`; dk.innerHTML = K.times(V.left, k => `<i style="transform:translate(${(k * th / V.left).toFixed(1)}px,${(-k * th / V.left).toFixed(1)}px)"></i>`).join('');
+  pot.style.cssText = `left:${px}px;top:${py}px;width:${pw}px;height:${ph}px`; pot.innerHTML = V.card ? coins(V.pot, pw, ph - 24, land ? 2 : 1.5) + `<b>${V.pot ? V.pot + '개' : ''}</b>` : ''; left.style.cssText = `left:${x0 + dw / 2}px;top:${y0 + dh / 2 + th / 2 + 3}px`;
+  const pc = [px, py], now = { P, chip: [...V.chip], pot: V.pot, W, H, base, chips, pc };
   // 움직임: 가져간 카드가 날아가 이어 붙고, 코인이 오감
   if (move && old && old.W === W && old.H === H && old.base === base && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
     const tf = ([x, y, w, r], q) => `translate(-50%,-50%) translate(${x - q[0]}px,${y - q[1]}px) rotate(${r}deg) scale(${w / q[2]})`, E = { duration: 650, easing: 'cubic-bezier(.3,.9,.3,1)', fill: 'backwards' };
-    for (const c in P) { const e = T.querySelector(`[data-c="${c}"]`), a = old.P[c], b = P[c]; if (!a) e.animate([{ opacity: 0, transform: tf([b[0], b[1] - 16, b[2] * .8, 0], b) }, { opacity: 1, transform: tf(b, b) }], { ...E, delay: 450, duration: 380 }); else if (a.some((v, k) => Math.abs(v - b[k]) > .6)) { if (+c === eye?.card) e.style.zIndex = 90; e.animate([{ transform: tf(a, b) }, { transform: tf(b, b) }], E); } }
+    for (const c in P) { const e = T.querySelector(`[data-c="${c}"]`), a = old.P[c], b = P[c]; if (!a) e.animate([{ transform: tf(dc, b) + ' rotateY(90deg)' }, { transform: tf(b, b) + ' rotateY(0deg)' }], { ...E, delay: 420, duration: 420 }); else if (a.some((v, k) => Math.abs(v - b[k]) > .6)) { if (+c === eye?.card) e.style.zIndex = 90; e.animate([{ transform: tf(a, b) }, { transform: tf(b, b) }], E); } }
     const fly = (n, a, b) => { const e = document.createElement('div'); e.className = 'nt-fly'; e.innerHTML = coins(n, 150, 120, land ? 1.6 : 1.1); T.append(e); const m = p => `translate(-50%,-50%) translate(${p[0]}px,${p[1]}px)`; e.animate([{ transform: m(a) }, { transform: m([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 26]) }, { transform: m(b) }], { duration: 520, easing: 'ease-in-out' }).onfinish = () => e.remove(); };
     V.chip.forEach((c, i) => { const d = c - old.chip[i]; if (d === -1 && V.pot === old.pot + 1) fly(1, chips[i], pc); else if (d > 0 && d === old.pot) fly(d, pc, chips[i]); });
   }
@@ -86,7 +91,7 @@ kit({
   },
   view: G => ({ k: 'nt', card: G.card, pot: G.pot, left: G.deck.length, C: G.D.map(d => runs(d.c)), chip: G.D.map(d => d.chip) }),
   html(V, u) {
-    const t = `<div class="nt-t">${V.C.flat(2).map(n => card(n)).join('')}${V.card ? card(V.card, 'mid') : ''}<div class="nt-pot" role="img" aria-label="쌓인 코인 ${V.pot}개"></div><span class="nt-left">${V.card ? `남은 카드 ${V.left}장` : ''}</span>${V.P.map((p, i) => `<div class="nt-p ${!V.over && i === V.t ? 'now' : ''}" data-p="${i}"><b>${u.esc(p)}</b><span class="nt-h"></span><em>${V.chip[i]}<s>개</s></em></div>`).join('')}</div>`;
+    const t = `<div class="nt-t">${V.P.map((_, i) => `<div class="nt-z ${!V.over && i === V.t ? 'now' : ''}" data-z="${i}"></div>`).join('')}<div class="nt-dk" aria-hidden="true"></div>${V.C.flat(2).map(n => card(n)).join('')}${V.card ? card(V.card, 'mid') : ''}<div class="nt-pot" role="img" aria-label="쌓인 코인 ${V.pot}개"></div><span class="nt-left">${V.card ? `남은 카드 ${V.left}장` : ''}</span>${V.P.map((p, i) => `<div class="nt-p ${!V.over && i === V.t ? 'now' : ''}" data-p="${i}"><b>${u.esc(p)}</b><span class="nt-h"></span><em>${V.chip[i]}<s>개</s></em></div>`).join('')}</div>`;
     if (V.over) return t; const can = V.mine;
     return `<div class="nt">${t}<div class="nt-b"><p>${V.mine && !u.local ? '<strong>내 차례예요.</strong>' : `<strong>${u.nm(V.t)}</strong> 님 차례예요.`} ${can && !V.chip[V.t] ? '코인이 없어서 가져가야 해요.' : ''}</p><div class="act">${u.btn('노땡스! 코인 내기', { do: 'no' }, { k: '', dis: !can || !V.chip[V.t] })}${u.btn('카드 가져가기', { do: 'take' }, { dis: !can })}</div></div></div>`;
   },
