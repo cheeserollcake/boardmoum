@@ -283,11 +283,21 @@ function playGame(game) {
     for (const id in kept) { const i = document.getElementById(id); if (i && !i.value) i.value = kept[id]; }
     game.wire?.(app, V, api);
     if (V.nxAll) { const b = $(`#next, [data-a*='"do":"next"']`), [did, k, n] = V.nxAll; if (b) { b.disabled = did; b.textContent = `${did ? '눌렀어요' : b.textContent} (${k}/${n}명)`; b.insertAdjacentHTML('afterend', '<p class="mute">모두 눌러야 넘어가요.</p>'); } }
-    MOTION.steady(app, V.over ? '' : who); app.scrollTop = top; if (same && foc && kept[foc] !== undefined) document.getElementById(foc)?.focus({ preventScroll: true });
+    MOTION.steady(app, V.over ? '' : who); fitGame(); app.scrollTop = top; if (same && foc && kept[foc] !== undefined) document.getElementById(foc)?.focus({ preventScroll: true });
     if ($('#again')) { $('#again').onclick = start; $('#lob').onclick = toLobby; }
     if ($('#skip')) $('#skip').onclick = async () => { const rest = resting(), rn = S.nx?.a ? JSON.stringify(S.nx.a) : '', P = pend().filter(id => id !== me.id && !isCom(id)); if (P.length && await BG.confirm('건너뛸까요?', `${names(P).join(', ')} 님의 차례를 넘겨요.`, '건너뛰기')) { if (rest !== resting() || rest && rn && S.nx?.a && rn !== JSON.stringify(S.nx.a)) return; P.forEach(id => { if (rest) resting() && ready(id); else if (game.pending(S.G).includes(id)) game.skip(S.G, id); }); changed(); } };
     const took = MOTION.after(app, { key: who, me: V.me ?? MI, game: game.key, ev, snd: (S.host ? S.snd : S.room.snd)?.s?.[0], turn: V.t });
     fin(V, took); clock();
+  }
+  /* 판이 화면보다 길면 한 화면에 들어오게 줄임. 한 게임 안에서는 다시 커지지 않고, 줄인 크기는 기억해 두어 다음에는 처음부터 같은 크기로 보임 */
+  /* 미리 재어 둔 크기(%): 폰 세로, 태블릿 가로, 태블릿 세로 */
+  const FITS = { blitz: [74, 96, 98], chameleon: [80, 100, 100], chickenchacha: [82, 80, 94], citadels: [74, 78, 92], cockroach: [74, 80, 98], codenames: [90, 100, 100], crossing: [100, 88, 92], dalmuti: [84, 98, 98], decrypto: [74, 82, 88], deepsea: [77, 82, 98], dominion: [74, 70, 96], eraser: [82, 100, 100], fivesec: [80, 84, 88], flip7: [88, 92, 94], forsale: [100, 86, 90], grabmic: [100, 88, 100], hanabi: [80, 78, 92], lasvegas: [75, 92, 94], mahe: [80, 88, 84], owlsecret: [74, 84, 94], parade: [86, 86, 98], pit: [88, 100, 100], raon: [100, 84, 100], raonline: [100, 88, 92], rummikub: [80, 98, 98], saboteur: [74, 74, 94], schoolclue: [74, 98, 100], scout: [86, 86, 94], semcalc: [100, 88, 92], semcoaster: [74, 94, 96], semcode1: [92, 100, 92], semcode2: [92, 100, 100], semfrac: [100, 88, 92], semfun: [96, 88, 92], sempizza: [74, 80, 94], semsled: [74, 76, 84], semtennis: [74, 92, 94], skull: [86, 86, 86], skullking: [100, 82, 88], soclover: [74, 80, 88], spacecrew: [92, 88, 100], splendor: [74, 94, 94], starletter: [80, 84, 100], streamsmetro: [100, 96, 100], sweetspicy: [74, 84, 88], themind: [92, 96, 100], tichu: [80, 80, 98], tikitopple: [74, 66, 84], trifacta: [74, 88, 94], wavelength: [98, 82, 100] };
+  let FT = { k: '', s: 1 };
+  function fitGame() {
+    const g = app.firstElementChild; if (!g?.matches('.g') || g.querySelector('.nt-t')) return; const W = app.clientWidth, H = app.clientHeight, kind = W < 700 ? 'p' : W > H ? 'l' : 't', low = kind === 'p' ? .74 : .64, key = [game.key, kind, S.order?.length || S.players?.length || 0, Math.round(W / 40), Math.round(H / 40)].join('-');
+    if (FT.k !== key) { const M = BG.load('bg.fit', {}); FT = { k: key, s: M[key] || Math.max(low, Math.min(1, ((FITS[game.key]?.['plt'.indexOf(kind)] || 0) / 100) || 1)) }; }
+    const set = s => { g.style.cssText = s > .985 ? '' : `flex:none;align-self:flex-start;width:${W / s}px;max-width:none;transform-origin:0 0;transform:scale(${s})`; g.style.marginBottom = s > .985 ? '' : g.offsetHeight * (s - 1) + 'px'; };
+    set(FT.s); for (let q = 0; q < 3 && FT.s > low && app.scrollHeight > H + 3; q++) { FT.s = Math.max(low, Math.floor(FT.s * Math.max(.8, H / app.scrollHeight) * 50) / 50 - (q ? .02 : 0)); set(FT.s); if (q === 2 || app.scrollHeight <= H + 3 || FT.s <= low) { const M = BG.load('bg.fit', {}); M[key] = FT.s; BG.save('bg.fit', M); } }
   }
   /* 끝나면 판 위에 축하 화면을 겹침. V.fin이 없으면 제목과 순위로 만듦 */
   function fin(V, took = 0) {

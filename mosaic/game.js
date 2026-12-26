@@ -613,10 +613,10 @@ function howFilm() {
     turn = f => { base(); const r = S.room, b = S.book, id = r.order.find(p => guesser(r.order, p.id).id === me.id).id; b.stage = 'ready'; for (const p of r.order) { r.ready.push(p.id); S.inks[p.id] = ['@', '@', '@', '@', '@', '@'].map((_, i) => packOne(comPic(r.deal[p.id].w, i, r.order[1]))); } r.turn = null; const g = guesser(r.order, id); r.turn = { key: r.round + ':' + id, id, gid: g.id, who: g.name, owner: r.order.find(p => p.id === id).name, type: r.deal[id].type, ink: S.inks[id], stage: 'guess', guess: '', w: '', voted: [], nx: [] }; f?.(r.turn, r); shown = ''; render(); still(); };
   let word = '';
   HOWTO.run(HOWG, { film: [
-    { show: () => show(0, 'draw'), t: '*모자이크*는 비밀코드를 여섯 조각으로 나눠 그리고 맞히는 협력 게임이에요. 사람마다 스케치북이 한 권씩 있어요.', h: '.stage' },
-    { show: () => show(0, 'draw'), t: '비밀코드를 보고 *열린 칸에 들어갈 부분만* 그려요. 시간이 정해져 있어요.', h: '.secret', after: () => { const b = S.book; b.ink[b.deal.pieces[0]] = '@'; shown = ''; drawScreen(); still(); }, u: '내 칸을 그렸어요. 소리 내어 읽으면 안 돼요!' },
-    { show: () => show(1, 'pass'), t: '시간이 끝나면 스케치북을 *옆 사람에게* 넘겨요. 받은 사람은 다음 칸을 그려요.', u: '앞사람이 그린 칸은 가려져 있어서 볼 수 없어요.' },
-    { show: () => turn((t, r) => { word = answersOf(r.deal[t.id].w)[0]; }), t: '여섯 칸이 차면 한 명씩 맞혀요. 그 스케치북을 *한 번도 그리지 않은 사람*이 답을 써요.', get p() { return [['#ans', word], '#af .go']; }, after: () => still(), u: '맞히면 1점이에요!' },
+    { show: () => show(0, 'draw'), t: '*모자이크*는 비밀코드를 여섯 조각으로 나눠 그리고 맞히는 협력 게임이에요. @{.stage}사람마다 스케치북이 한 권씩 있어요. 스케치북은 *여섯 칸*으로 나뉘어 있어요.', h: '.stage' },
+    { show: () => show(0, 'draw'), t: '@{.secret}내 스케치북의 비밀코드예요. 나만 볼 수 있어요. @{.stage}이 그림을 여섯 조각으로 나누었다고 생각하고, *열린 칸에 들어갈 부분만* 그려요. 강아지를 그린다면 이 칸에는 귀만 들어갈 수도 있겠죠? 시간이 정해져 있으니 서둘러요.', h: '.secret', after: () => { const b = S.book; b.ink[b.deal.pieces[0]] = '@'; shown = ''; drawScreen(); still(); }, u: '내 칸을 그렸어요. 소리 내어 읽으면 안 돼요!' },
+    { show: () => show(1, 'pass'), t: '시간이 끝나면 스케치북을 *옆 사람에게* 넘겨요. 받은 사람은 그 스케치북의 비밀코드를 보고 다음 칸을 그려요.', u: '앞사람이 그린 칸은 가려져 있어서 볼 수 없어요. 그래서 다 모았을 때 *엉뚱한 그림*이 되기도 해요!' },
+    { show: () => turn((t, r) => { word = answersOf(r.deal[t.id].w)[0]; }), t: '여섯 칸이 차면 한 명씩 맞혀요. 그 스케치북을 *한 번도 그리지 않은 사람*이 여섯 조각 그림을 보고 답을 써요.', get p() { return [['#ans', word], '#af .go']; }, after: () => still(), u: '맞히면 *1점*을 얻어요!' },
     { show: () => turn((t, r) => { t.guess = '비슷한 말'; t.w = r.deal[t.id].w; t.gid = r.order[1].id; t.who = r.order[1].name; t.stage = 'vote'; }), t: '답이 똑같지 않으면 *투표*를 부탁할 수 있어요. 모두 고르고, 절반이 넘게 인정해야 해요.', h: '.vq' },
     { show: () => turn((t, r) => { r.order.forEach((p, i) => r.results[p.id] = { st: i % 3 === 2 ? 'no' : 'ok', guess: i % 3 === 2 ? '' : r.deal[p.id].w, who: guesser(r.order, p.id).name }); r.turn = null; r.over = true; }), t: '모든 스케치북을 맞히면 라운드가 끝나요. *함께 모은 점수*를 확인하고 다음 라운드로 넘어가요!' },
   ] });

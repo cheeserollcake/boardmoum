@@ -12,7 +12,7 @@ const SOUNDS = {
   raon: { set: 'tile', move: 'tile', back: 'draw', draw: 'draw', mix: 'tile', cho: 'tile', bid: 'ding', topic: 'card', add: 'tile', v: (a, G) => G.stage === 'vote' ? 'click' : 'ok', fin: 'click', judge: (a, G) => G.stage === 'end' ? 'good' : 'click' },
   raonline: { write: (a, G) => G.stage === 'judge' ? 'drum' : 'card', judge: (a, G) => G.stage === 'end' ? 'good' : 'click' },
   fivesec: { go: 'ding', swap: 'draw', toss: 'whoosh', v: (a, G) => G.stage === 'end' ? G.res?.ok ? 'good' : 'bad' : G.stage === 'ready' ? 'bad' : 'click', w: 'ok', done: 'bell' },
-  blitz: { flip: (a, G) => G.stage === 'duel' ? 'card+dog' : 'card', buzz: 'ding', say: 'good', none: 'bad', ok: (a, G) => G.stage === 'ok' ? 'click' : 'good' },
+  blitz: { flip: (a, G) => G.stage === 'duel' ? 'card+dog' : 'card', buzz: 'ding', say: 'good', none: 'bad', ok: (a, G) => G.stage === 'ok' ? 'click' : G.rj ? 'bad+dog' : 'good' },
   // 카드
   nothanks: 0, mahe: 0, codenames: 0, grabmic: 0,
   spacecrew: { play: (a, G) => G.tr.length ? 'card' : 'card+ok', job: 'place', say: 'ding' }, hanabi: { play: 'place', drop: 'draw', hint: 'ding' },
