@@ -62,9 +62,12 @@ const A = `바나나 병아리 레몬 참외 해바라기 개나리 유치원버
 춤추기 웃기 노래부르기 박수 점프 소리지르기 콧노래`.split('\n').map(l => l.split(' '));
 BOT.jinxo = {
   words: 1,
-  delay: G => G.stage === 'write' ? 5000 + B.R(8000) : 2500,
+  delay: G => G.stage === 'write' ? 5000 + B.R(8000) : 2200 + B.R(1800),
   act(G, i) {
-    if (G.stage === 'check') return { do: 'done' }; const d = G.D[i], L = A[G.T[G.q]] || W.fill, has = d.b.filter(Boolean).map(W.n), t = []; while (t.length < 3) { const c = [...L, ...W.fill].filter(x => !t.includes(x) && !has.includes(W.n(x))); t.push(B.odds(c, x => Math.pow(Math.max(.4, 7 - c.indexOf(x)), B.sk(.1, 2.4)) * (.25 + B.my('j' + G.T[G.q] + x) * 1.5))); }
+    if (G.stage === 'check') {                             // 사람과 통한 답은 사람이 찾게 두고, 컴퓨터끼리 통한 답만 이음
+      const hum = G.players.map(p => !p.id.startsWith('com')), n = W.n; for (let k = 0; k < 9; k++) { const t = G.D[i].b[k], L = G.D.flatMap((e, p) => p === i ? [] : e.b.flatMap((x, j) => x && n(x) === n(t) ? [{ p, j }] : [])); if (!t || !L.length || G.on[n(t)] || G.al[n(t)] || L.some(x => hum[x.p])) continue; return { do: 'join', k, ...L[0] }; } return { do: 'done' };
+    }
+    const d = G.D[i], L = A[G.T[G.q]] || W.fill, has = d.b.filter(Boolean).map(W.n), t = []; while (t.length < 3) { const c = [...L, ...W.fill].filter(x => !t.includes(x) && !has.includes(W.n(x))); t.push(B.odds(c, x => Math.pow(Math.max(.4, 7 - c.indexOf(x)), B.sk(.1, 2.4)) * (.25 + B.my('j' + G.T[G.q] + x) * 1.5))); }
     const e = d.b.flatMap((x, k) => x ? [] : [k]), row = [0, 3, 6].find(r => [0, 1, 2].every(k => e.includes(r + k))); return { do: 'put', k: row != null && B.r() < .6 ? [row, row + 1, row + 2] : shuffle(e).slice(0, 3), t0: t[0], t1: t[1], t2: t[2] };
   },
 };

@@ -6,7 +6,7 @@ const SOUNDS = {
   chameleon: { clue: 'card', vote: (a, G) => G.stage === 'vote' ? 'place' : 0, seen: 'click' },
   fakeartist: { word: 'card', vote: (a, G) => G.stage === 'vote' ? 'place' : 0, guess: (a, G) => G.stage === 'judge' ? 'card' : 0, judge: (a, G) => G.stage === 'judge' ? 'click' : 0, line: a => ['pen', { t: Math.min(1.4, (a.p?.length || 20) / 90) }] },
   soclover: { put: 'click', take: 'draw', rot: 'whoosh', turn: 'whoosh', swap: 'click', write: 'pen', check: (a, G) => G.stage === 'result' ? (G.good.every(Boolean) ? 'tada' : 'bad') : !G.oks.length ? 'bad' : 'ok' },
-  jinxo: { put: 'place', undo: 'draw', done: 'ok', join: 'link' },
+  jinxo: { put: 'place', done: (a, G) => G.stage === 'end' ? 'good' : 'ok', join: 'link' },
   eraser: { write: 'pen', judge: 'click', pass: 'whoosh' }, wavelength: { clue: 'card', v: (a, G) => G.stage === 'end' ? 'drum' : 'click' },
   decrypto: { clue: 'card', guess: (a, G) => G.stage === 'look' ? 'drum' : 'place', seen: 'click' }, owlsecret: { roll: 'dice', write: 'card', guess: (a, G) => G.stage === 'end' ? 'good' : 'card', judge: (a, G) => G.stage === 'end' ? G.ok === false ? 'bad' : 'good' : 'click' },
   raon: { set: 'tile', move: 'tile', back: 'draw', draw: 'draw', mix: 'tile', cho: 'tile', bid: 'ding', topic: 'card', add: 'tile', v: (a, G) => G.stage === 'vote' ? 'click' : 'ok', fin: 'click', judge: (a, G) => G.stage === 'end' ? 'good' : 'click' },

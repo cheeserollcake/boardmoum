@@ -19,7 +19,7 @@ const HOWTO = (() => {
     HOWLIB = game.lib; const brain = window.BOT?.[game.key], n = Math.min(game.max, Math.max(game.min, HOW.n || 4)), P = NAMES.slice(0, n).map((name, i) => ({ id: 'com' + i, name, lv: 5 })), cfg = { ...Object.fromEntries((game.options || []).map(o => [o.key, o.def])), ...HOW.cfg }, R = Math.random, now = Date.now; let off = 0, out = [];
     Math.random = rng(seed); Date.now = () => now() + off;
     try {
-      P.forEach(p => Object.assign(p, B.roll(5, P))); const G = game.start(P.map(p => ({ ...p })), cfg), M = P.map(() => ({})), t0 = now(); let k = 0; const start = cp(G);
+      P.forEach(p => Object.assign(p, B.roll(5, P))); const G = game.start(P.map(p => ({ ...p })), cfg); HOW.set?.(G); const M = P.map(() => ({})), t0 = now(); let k = 0; const start = cp(G);
       const L = HOW.S, take = (g, x) => { out[k] = { ...x, g }; k++; while (k < L.length && L[k].w && !L[k].a && L[k].w(G)) { out[k] = { g: cp(G) }; k++; } };
       while (k < L.length && !L[k].a && L[k].w(G)) { out[k] = { g: cp(G) }; k++; }
       for (let q = 0; q < 6000 && k < L.length && now() - t0 < 2600; q++) {
@@ -30,13 +30,13 @@ const HOWTO = (() => {
         if (brain.see) P.forEach((p, i) => { B.as(p, p.id); brain.see(G, i, M[i]); });
         const live = brain.live?.(G), who = live ? P.map(p => p.id) : pend; let did = false;
         for (const id of who) {
-          const i = P.findIndex(p => p.id === id); B.as(P[i], id); let a; try { a = brain.act(G, i, M[i], { id, g: game, ids: P.map(p => p.id) }); } catch { } if (a === null) continue;
+          const i = P.findIndex(p => p.id === id); B.as(P[i], id); let a; try { a = brain.act(G, i, M[i], { id, g: game, ids: P.map(p => p.id) }); } catch { } if (a === null) continue; if (a && HOW.fix) a = HOW.fix(a, G, i) || a;
           const g = a && a.do === s.a && (any || s.v === 'any' || i === (s.v || 0)) && (!s.st || s.st === G.stage) && (!s.c || s.c(a, G, i)) ? cp(G) : null, ok = a ? game.act(G, id, a) : 0;
           if (ok !== true) { if (!live) game.skip(G, id); } else if (g) take(g, { a, i, af: cp(G) }); did = true; break;
         }
         if (!did) { off += 600; if (G.until && G.until < Date.now()) { game.timeout?.(G); G.until = 0; } }
       }
-      for (let q = 0; q < 6000 && G.stage !== 'over' && now() - t0 < 3200; q++) { const pend = game.pending(G); if (['result', 'end'].includes(G.stage) && !pend.length) { if (game.act(G, P[0].id, G.n !== undefined ? { do: 'next', n: G.n } : { do: 'next', k: G.round ?? G.b ?? G.turn }) !== true) break; continue; } if (G.stage === 'fly' || G.stage === 'show' && game.key === 'mahe') { game.act(G, P[0].id, { do: 'land', n: G.n }); continue; } let did = false; for (const id of brain.live?.(G) ? P.map(p => p.id) : pend) { const i = P.findIndex(p => p.id === id); B.as(P[i], id); let a; try { a = brain.act(G, i, M[i], { id, g: game, ids: P.map(p => p.id) }); } catch { } if (a === null) continue; if (!a || game.act(G, id, a) !== true) game.skip(G, id); did = true; break; } if (!did) { off += 600; if (G.until && G.until < Date.now()) { game.timeout?.(G); G.until = 0; } } }
+      for (let q = 0; q < 6000 && G.stage !== 'over' && now() - t0 < 3200; q++) { const pend = game.pending(G); if (['result', 'end'].includes(G.stage) && !pend.length) { if (game.act(G, P[0].id, G.n !== undefined ? { do: 'next', n: G.n } : { do: 'next', k: G.round ?? G.b ?? G.turn }) !== true) break; continue; } if (G.stage === 'fly' || G.stage === 'show' && game.key === 'mahe') { game.act(G, P[0].id, { do: 'land', n: G.n }); continue; } let did = false; for (const id of brain.live?.(G) ? P.map(p => p.id) : pend) { const i = P.findIndex(p => p.id === id); B.as(P[i], id); let a; try { a = brain.act(G, i, M[i], { id, g: game, ids: P.map(p => p.id) }); } catch { } if (a === null) continue; if (a && HOW.fix) a = HOW.fix(a, G, i) || a; if (!a || game.act(G, id, a) !== true) game.skip(G, id); did = true; break; } if (!did) { off += 600; if (G.until && G.until < Date.now()) { game.timeout?.(G); G.until = 0; } } }
       return { start, out, n: k, over: G.stage === 'over' ? cp(G) : null, P };
     } finally { Math.random = R; Date.now = now; }
   }
@@ -49,14 +49,30 @@ const HOWTO = (() => {
     const wait = ms => new Promise((ok, no) => { const my = tok, t0 = Date.now(); let left = ms, lt = Date.now(); const f = () => { if (my !== tok) return no('stop'); const nw = Date.now(); if (on) left -= nw - lt; lt = nw; left <= 0 ? ok() : setTimeout(f, 40); }; f(); });
     const close = () => { speechSynthesis?.cancel(); parent.postMessage({ how: 'close' }, '*'); };
     function say(t) {                                     // 자막을 띄우고, 다 읽을 때까지 기다림
-      const e = document.getElementById('hw-t'); e.innerHTML = esc(t).replace(/\*(.+?)\*/g, '<b>$1</b>'); const plain = t.replace(/\*/g, ''), min = 1300 + plain.length * 88; let done = !voice || !window.speechSynthesis;
+      const e = document.getElementById('hw-t'); if (!e) return; e.innerHTML = esc(t).replace(/\*(.+?)\*/g, '<b>$1</b>'); const plain = t.replace(/\*/g, ''), min = 1300 + plain.length * 88; let done = !voice || !window.speechSynthesis;
       if (!done) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(plain); u.lang = 'ko-KR'; u.rate = 1.08; const v = speechSynthesis.getVoices().find(v => v.lang.startsWith('ko')); if (v) u.voice = v; u.onend = u.onerror = () => done = true; speechSynthesis.speak(u); } catch { done = true; } }
       return (async () => { await wait(done ? min : Math.min(min, 1500)); if (!done) for (let q = 0; q < 60 && !done && q * 250 < min * 1.6; q++) await wait(250); await wait(350); })();
     }
     const view = (g, i) => { const id = g.players[i].id, p = g.stage === 'over' ? [] : game.pending(g); return { ...game.view(g, id), wait: p.map(x => g.players.find(y => y.id === x)?.name), mine: p.includes(id) }; };
     function draw(g, i, keep) {
-      if (!keep) mem = {}; const V = view(g, i), api = { me: g.players[i].id, host: true, local: false, esc, send: () => { sent = true; }, pad: tool.pad, show: tool.show, padInk: () => [], toast() { }, redraw: () => draw(g, i, true), mem }; cur = { g, i };
+      if (!keep) mem = {}; const V = view(g, i), api = { me: g.players[i].id, host: true, local: false, esc, send: () => { sent = true; }, pad: (b, key, o = {}) => { const p = tool.pad(b, key, o); p.ink.length = 0; pen = { ...p, o, cv: b.querySelector('canvas') }; paintInk(pen.cv, o.base || []); return p; }, show: tool.show, padInk: () => [], toast() { }, redraw: () => draw(g, i, true), mem }; cur = { g, i };
       app.dataset.mk = 'how' + i; if (keep && app.querySelector('.g')) MOTION.before(app, V.me ?? i); app.innerHTML = `<div class="g hw-g">${game.html(V, api)}</div>`; try { game.wire?.(app, V, api); } catch (e) { console.error('how', e); } if (V.score) { const s = V.score, f = document.getElementById('score'); f.hidden = true; } fit(); if (keep) MOTION.after(app, { key: 'how' + i, me: V.me ?? i, game: game.key, ev: null });
+    }
+    let pen = null; const PEN = document.createElement('div'); PEN.innerHTML = '<svg id="hw-pen" viewBox="0 0 90 90" aria-hidden="true"><path d="M3 87l6-20 14 14z" fill="#f3d3a4" stroke="#24324a" stroke-width="3" stroke-linejoin="round"/><path d="M3 87l2.500-8 5.500 5.500z" fill="#24324a"/><path d="M9 67L62 14l14 14-53 53z" fill="#ffb52e" stroke="#24324a" stroke-width="3" stroke-linejoin="round"/><path d="M62 14l7-7q4-3 8 1l5 5q4 4 1 8l-7 7z" fill="#ff7b8a" stroke="#24324a" stroke-width="3" stroke-linejoin="round"/><path d="M16 74L69 21" stroke="#fff" stroke-width="3" opacity=".5"/></svg>'; document.body.append(PEN.firstChild); const PN = document.getElementById('hw-pen');
+    const tick = () => new Promise((ok, no) => { const my = tok, t = performance.now(); requestAnimationFrame(() => my !== tok ? no('stop') : ok(on ? Math.min(60, performance.now() - t) : 0)); });
+    /* 연필로 획을 차례차례 그림. 판에 실제로 그린 것으로 남아서 다음 버튼이 그대로 눌림 */
+    async function sketch(ink) {
+      const p = pen; if (!p?.cv) return; ink = ink.map(s => ({ ...s, c: s.c || p.o.color })); const L = ink.map(s => { let d = 0; for (let i = 2; i < s.p.length; i += 2) d += Math.hypot(s.p[i] - s.p[i - 2], s.p[i + 1] - s.p[i - 1]); return d + 40; }), all = L.reduce((a, b) => a + b, 0), T = Math.max(1800, Math.min(5200, all / 1.1)); let z = 0; p.ink.length = 0; fit(p.cv);
+      while (z < all) { z = Math.min(all, z + all * await tick() / T); let r = z, k = 0; while (k < L.length - 1 && r > L[k]) r -= L[k++]; const s = ink[k], m = Math.max(2, Math.ceil(s.p.length / 2 * Math.min(1, r / L[k])) * 2); p.ink.splice(0, p.ink.length, ...ink.slice(0, k), { ...s, p: s.p.slice(0, m) }); paintInk(p.cv, [...(p.o.base || []), ...p.ink]); const q = p.cv.getBoundingClientRect(); PN.style.left = q.left + s.p[m - 2] / 1000 * q.width + 'px'; PN.style.top = q.top + s.p[m - 1] / 750 * q.height + 'px'; PN.classList.add('on'); }
+      PN.classList.remove('on'); p.o.change?.(p.ink); await wait(350);
+    }
+    /* 손가락으로 바늘을 돌림 */
+    async function dial(g, i, el, to) { const from = 50; for (let z = 0; z < 1;) { z = Math.min(1, z + await tick() / 1900); const v = from + (to - from) * (z < .5 ? 2 * z * z : 1 - 2 * (1 - z) ** 2); mem.v = Math.round(v); draw(g, i, true); const r = app.querySelector(el)?.getBoundingClientRect(); if (r) { const a = Math.PI * v / 100; HD.style.transition = 'none'; HD.style.left = r.left + r.width / 2 - Math.cos(a) * r.width * .3 + 'px'; HD.style.top = r.top + r.width / 2 - Math.sin(a) * r.width * .3 + 'px'; HD.className.baseVal = 'on dn'; } } HD.style.transition = ''; await wait(350); }
+    /* 물건(el)을 옆 사람에게 넘기고, 받은 사람의 화면으로 바꿈 */
+    const who = t => { let e = document.getElementById('hw-who'); if (!t) return e?.remove(); if (!e) { e = document.createElement('div'); e.id = 'hw-who'; document.body.append(e); } e.innerHTML = t; };
+    async function pass(el, x, from) {
+      const nm = i => `<b>${esc(x.g.players[i].name)}</b>`, go = (a, b) => app.querySelector(el)?.animate([{ transform: a }, { transform: b }], { duration: 800, easing: 'ease-in-out', fill: 'both' }); fit(app.querySelector(el)); who(`${nm(from)} → ${nm(x.i)}`); SND.hush = false; SND.play('draw', 0, 10); SND.hush = true;
+      go('none', 'translateX(130%) rotate(5deg)'); await wait(850); draw(x.g, x.i); fit(app.querySelector(el)); go('translateX(-130%) rotate(-5deg)', 'none'); await wait(850); who(`${nm(x.i)} 님의 화면`);
     }
     /* 화면을 자막 위 자리에 맞추고, 봐야 할 곳이 보이게 옮김 */
     let look = null; function fit(el) {
@@ -87,27 +103,32 @@ const HOWTO = (() => {
     }
     async function act(s, x) {
       sent = false; const seen = new Set(), P = s.p ? s.p(x.a, x.g, x.i) : null;
-      if (P) { for (const q of P) { if (Array.isArray(q)) { const e = app.querySelector(q[0]); if (e) await type(e, q[1]); continue; } const e = [...app.querySelectorAll(q)].find(e => e.getClientRects().length); if (e) await tap(e); } }
+      if (P) { for (const q of P) { if (q.say) { hl(q.h || ''); away(); await say(q.say); hl(''); continue; } if (q.ink) { await sketch(q.ink); continue; } if (q.dial != null) { await dial(x.g, x.i, q.on, q.dial); continue; } { const z = typeof q === 'string' && app.querySelector(q); for (let n = 0; z && n < 60 && app.querySelector(q)?.disabled; n++) await wait(100); } if (Array.isArray(q)) { const e = app.querySelector(q[0]); if (e) await type(e, q[1]); continue; } const e = [...app.querySelectorAll(q)].find(e => e.getClientRects().length); if (e) await tap(e); } }
       else for (let q = 0; q < 14 && !sent; q++) { const z = nextTap(x.a, seen, s.m?.(x.a, x.g, x.i)); if (!z) break; z.t !== undefined ? await type(z.el, z.t) : await tap(z.el); }
     }
     const panel = () => {
       cap.innerHTML = `<div class="hw-p">${X.map((_, i) => `<i class="${i < k ? 'd' : i === k ? 'n' : ''}"></i>`).join('')}</div><p id="hw-t" aria-live="polite"></p><div class="hw-b"><button data-h="v" aria-pressed="${voice}">${voice ? '목소리 켬' : '목소리 끔'}</button><button data-h="b" ${k ? '' : 'disabled'}>◀ 이전</button><button data-h="p" class="go">${on ? '잠깐 멈춤' : '▶ 계속'}</button><button data-h="n">다음 ▶</button><button data-h="x">닫기</button></div>`;
       cap.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const w = b.dataset.h; if (w === 'x') close(); if (w === 'v') { voice = !voice; BG.save('bg.voice', voice); if (!voice) speechSynthesis?.cancel(); b.setAttribute('aria-pressed', voice); b.textContent = voice ? '목소리 켬' : '목소리 끔'; } if (w === 'p') { on = !on; try { on ? speechSynthesis.resume() : speechSynthesis.pause(); } catch { } b.textContent = on ? '잠깐 멈춤' : '▶ 계속'; } if (w === 'b') go(k - 1); if (w === 'n') go(k + 1); });
     };
-    const cover = end => { tok++; away(); speechSynthesis?.cancel(); let c = document.getElementById('hw-c'); c?.remove(); c = document.createElement('div'); c.id = 'hw-c'; c.innerHTML = `<div class="surf"><h2>${esc(game.title)}</h2><p>${end ? '이제 직접 해 보세요!' : `실제로 하는 모습을 보면서 배워요. ${X.length}장면이에요.`}</p><button class="btn go wide" data-c="go">${end ? '처음부터 다시 보기' : '▶ 설명 보기'}</button>${end ? '' : `<button class="btn wide" data-c="v" aria-pressed="${voice}">${voice ? '목소리로 읽어 줘요' : '목소리 없이 자막만'}</button>`}<button class="btn sub wide" data-c="x">닫기</button></div>`; document.body.append(c); c.querySelector('[data-c="go"]').onclick = () => { c.remove(); on = true; go(0); }; c.querySelector('[data-c="x"]').onclick = close; const v = c.querySelector('[data-c="v"]'); if (v) v.onclick = () => { voice = !voice; BG.save('bg.voice', voice); v.textContent = voice ? '목소리로 읽어 줘요' : '목소리 없이 자막만'; }; };
+    const cover = end => { tok++; away(); who(''); speechSynthesis?.cancel(); let c = document.getElementById('hw-c'); c?.remove(); c = document.createElement('div'); c.id = 'hw-c'; c.innerHTML = `<div class="surf"><h2>${esc(game.title)}</h2><p>${end ? '이제 직접 해 보세요!' : `실제로 하는 모습을 보면서 배워요. ${X.length}장면이에요.`}</p><button class="btn go wide" data-c="go">${end ? '처음부터 다시 보기' : '▶ 설명 보기'}</button>${end ? '' : `<button class="btn wide" data-c="v" aria-pressed="${voice}">${voice ? '목소리로 읽어 줘요' : '목소리 없이 자막만'}</button>`}<button class="btn sub wide" data-c="x">닫기</button></div>`; document.body.append(c); c.querySelector('[data-c="go"]').onclick = () => { c.remove(); on = true; go(0); }; c.querySelector('[data-c="x"]').onclick = close; const v = c.querySelector('[data-c="v"]'); if (v) v.onclick = () => { voice = !voice; BG.save('bg.voice', voice); v.textContent = voice ? '목소리로 읽어 줘요' : '목소리 없이 자막만'; }; };
     async function go(j) {
-      if (j < 0) j = 0; if (j >= X.length) return cover(true); tok++; k = j; on = true; panel(); away(); const s = X[j], my = tok;
+      if (j < 0) j = 0; if (j >= X.length) return cover(true); tok++; k = j; on = true; panel(); away(); PN.classList.remove('on'); who(''); const s = X[j], my = tok;
       try {
         if (s.show) { await s.show(); fit(null); hl(s.h); await say(s.t); hl(''); for (const q of s.p || []) { if (Array.isArray(q)) { const e = app.querySelector(q[0]); if (e) await type(e, q[1]); continue; } const e = [...app.querySelectorAll(q)].find(e => e.getClientRects().length); if (e) await tap(e); } away(); s.after?.(); fit(null); if (s.u) { await wait(500); await say(s.u); } else await wait(700); if (my === tok) go(j + 1); return; }
-        draw(s.g, s.i || 0); let e = hl(s.h); if (!e && s.h1) e = hl(s.h1); fit(e || app.querySelector('.tb-c,.tb-a') || null); if (s.t) await say(s.t); if (s.a) { hl(''); await act(s, s); away(); SND.hush = false; MOTION.before(app, s.i); draw(s.af, s.i); const q = window.soundOf?.(game.key, s.a, s.af, s.i, s.g.stage); if (q) playSound(q); setTimeout(() => SND.hush = true, 900); { const hu = hl(s.hu || '') || app.querySelector('.tb-c') || null; hl(''); app.firstElementChild.style.transition = 'none'; fit(hu); app.offsetWidth; const V = view(s.af, s.i), took = MOTION.after(app, { key: 'how' + s.i, me: V.me ?? s.i, game: game.key, ev: { n: 1, i: s.i, a: s.a.do }, snd: q?.[0], turn: V.t }); app.firstElementChild.style.transition = ''; await wait(700 + took); hl(s.hu || ''); } if (s.u) await say(s.u); else await wait(900); }
+        draw(s.g, s.i || 0);
+        if (s.pass) {                                    // 말하면서 바로 움직이고, 끝나면 옆 사람에게 넘김
+          who(`<b>${esc(s.g.players[s.i].name)}</b> 님의 화면`); fit(app.querySelector(s.pass)); await Promise.all([say(s.t), (async () => { await wait(900); await act(s, s); })()]); away(); const x = X[j + 1];
+          if (x?.a) await Promise.all([s.u ? say(s.u) : 0, pass(s.pass, x, s.i)]); else if (s.u) await say(s.u); await wait(500); if (my === tok) go(j + 1); return;
+        }
+        let e = hl(s.h); if (!e && s.h1) e = hl(s.h1); fit(e || app.querySelector('.tb-c,.tb-a') || null); if (s.t) await say(s.t); if (s.a) { hl(''); await act(s, s); away(); SND.hush = false; MOTION.before(app, s.i); draw(s.af, s.i); const q = window.soundOf?.(game.key, s.a, s.af, s.i, s.g.stage); if (q) playSound(q); setTimeout(() => SND.hush = true, 900); { const hu = hl(s.hu || '') || app.querySelector('.tb-c') || null; hl(''); app.firstElementChild.style.transition = 'none'; fit(hu); app.offsetWidth; const V = view(s.af, s.i), took = MOTION.after(app, { key: 'how' + s.i, me: V.me ?? s.i, game: game.key, ev: { n: 1, i: s.i, a: s.a.do }, snd: q?.[0], turn: V.t }); app.firstElementChild.style.transition = ''; await wait(700 + took); hl(s.hu || ''); } if (s.u) await say(s.u); else await wait(900); }
         if (my === tok) go(j + 1);
       } catch (e) { if (e !== 'stop') { console.error('how', e); if (my === tok) setTimeout(() => my === tok && go(j + 1), 1500); } }
     }
     addEventListener('resize', () => fit()); parent.postMessage({ how: 'ready' }, '*'); app.innerHTML = '<div class="g"><h2>설명을 준비하고 있어요…</h2></div>';
     if (tool.film) { X.push(...tool.film); X[0].show(); window.HOWX = { X, go }; return cover(false); }
     setTimeout(() => {
-      R = record(game); if (!R) return close(); X.push({ g: R.start, i: 0, t: HOW.goal, h: HOW.h }); HOW.S.forEach((s, i) => { const x = R.out[i]; if (x) X.push({ ...s, ...x, i: x.i ?? (typeof s.v === 'number' ? s.v : 0), t: s.t, a: x.a, p: s.p }); });
-      X.push({ g: R.over || X.at(-1).af || X.at(-1).g, i: 0, t: HOW.end }); window.HOWX = { X, R, go, async probe(x) { on = true; tok++; draw(x.g, x.i); if (x.p && x.p(x.a, x.g, x.i)?.length === 0) return true; await act(x, x); return sent; }, miss: HOW.S.length - R.n, over: !!R.over, set voice(v) { voice = v; } }; draw(X[0].g, 0); cover(false);
+      R = record(game); if (!R) return close(); X.push({ g: R.start, i: 0, t: HOW.goal, h: HOW.h }); HOW.S.forEach((s, i) => { const x = R.out[i]; if (x && s.mod) { x.g = cp(x.g); s.mod(x.g); } if (x) X.push({ ...s, ...x, i: x.i ?? (typeof s.v === 'number' ? s.v : 0), t: s.t, a: x.a, p: s.p }); });
+      X.push({ g: !HOW.last && R.over || X.at(-1).af || X.at(-1).g, i: 0, t: HOW.end, h: HOW.eh }); window.HOWX = { X, R, go, async probe(x) { on = true; tok++; draw(x.g, x.i); if (x.p && x.p(x.a, x.g, x.i)?.length === 0) return true; await act(x, x); return sent; }, miss: HOW.S.length - R.n, over: !!R.over, set voice(v) { voice = v; } }; draw(X[0].g, 0); cover(false);
     }, 60);
   }
   return { has, open, run };
