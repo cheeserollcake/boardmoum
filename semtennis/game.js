@@ -7,7 +7,7 @@ const BALL = '<svg class="tn-b" viewBox="0 0 30 30" aria-label="공"><circle cx=
 
 const point = (G, w) => { G.P2[w]++; K.say(G, `${crew(G, w).map(j => K.nm(G, j)).join(', ')} 님 1점! (${G.P2[0]} 대 ${G.P2[1]})`); if (G.P2[w] >= G.cfg.pt) return K.win(G, crew(G, w).map(j => K.nm(G, j)).join(', ') + ' 님 승리!', G.players.map((_, j) => [j, G.P2[side(j)] + '점']).sort((p, q) => (side(p[0]) !== w) - (side(q[0]) !== w))); G.hp = [HP, HP]; G.at = [30, 30]; G.fs = 1 - G.fs; G.ball = null; G.stage = 'hit'; G.t = who(G, G.fs); };
 kit({
-  lib: { ROW, dist, side, CH }, key: 'semtennis', title: '셈셈 테니스', min: 2, max: 4, logs: 3,
+  lib: { ROW, dist, side, CH }, key: 'semtennis', ownEnd: true, title: '셈셈 테니스', min: 2, max: 4, logs: 3,
   rules: ['코트의 칸마다 구구단의 곱이 적혀 있어요. 두 사람(또는 두 팀)이 마주 보고, 선수는 30번 칸에서 체력 25로 시작해요.', '공격: 손에 든 수 카드 3장 중 2장을 골라 곱을 맞히면, 공이 상대 코트의 그 칸으로 날아가요.', '수비: 선수가 공이 있는 칸까지 가로세로로 달려가요. 움직인 칸 수만큼 체력이 줄어요. 수비한 쪽이 다음 공격을 해요.', '캐릭터 카드는 자기 차례에 1장만 쓸 수 있어요. 공격용은 상대를 더 힘들게 하고, 수비용은 덜 힘들게 해요.', '공격할 때 답이 틀리면 공이 네트에 걸려 상대가 공격해요.', '상대의 체력이 0이 되면 1점! 처음 상태로 돌아가고, 먼저 수비했던 쪽이 먼저 공격해요. 3점을 먼저 얻으면 이겨요.'],
   options: [{ key: 'pt', label: '이기는 점수', values: [[1, '1점'], [2, '2점'], [3, '3점']], def: 3 }],
   setup(G) { G.D.forEach(d => { d.h = []; draw(d); d.c = [...shuffle([0, 1, 2]).slice(0, 2), ...shuffle([3, 4, 5]).slice(0, 2)]; }); G.P2 = [0, 0]; G.hp = [HP, HP]; G.at = [30, 30]; G.tn = [0, 0]; G.fs = K.R(2); G.ball = null; G.stage = 'hit'; G.t = who(G, G.fs); }, next() {},

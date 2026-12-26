@@ -14,7 +14,7 @@ const settle = G => { resolved(G); go(G, (G.top.i + 1) % G.N); };
 const CUP = '<svg class="ss-cu" viewBox="0 0 40 40" role="img" aria-label="트로피"><path d="M11 5h18v12q0 9-9 9t-9-9z" fill="#f2c12e"/><path d="M11 8H4q0 10 8 11M29 8h7q0 10-8 11" stroke="#f2c12e" stroke-width="3" fill="none"/><path d="M18 25h4v6h-4zM12 31h16v5H12z" fill="#b8860b"/></svg>';
 kit({
   lib: { sp, num, okS, okN, canSay },
-  key: 'sweetspicy', title: '스위트 앤 스파이시', min: 2, max: 6, logs: 3,
+  key: 'sweetspicy', ownEnd: true, title: '스위트 앤 스파이시', min: 2, max: 6, logs: 3,
   rules: ['고추·후추·레몬 카드가 1부터 10까지 있어요. 각자 5장과 완전무적 카드 1장을 받아요.', '차례가 되면 카드 1장을 덮어서 내며 향신료와 숫자를 불러요. 앞사람과 같은 향신료이면서 더 큰 숫자여야 해요. 진짜가 아니어도 돼요!', '새로 시작할 때는 아무 향신료나 1~3으로, 10 다음에는 같은 향신료의 1~3으로 불러요. 내기 싫으면 카드 1장을 받고 넘겨요.', '누구나 도전할 수 있어요. "숫자가 아니야!" 또는 "향신료가 아니야!" 중 하나를 골라 외쳐요. 가장 먼저 외친 사람만 도전해요.', '카드를 뒤집어 도전한 것이 거짓이면 도전한 사람이, 참이면 낸 사람이 이겨요. 이긴 사람은 쌓인 카드를 모두 점수로 가져가고, 진 사람은 2장을 받고 새로 시작해요.', '반쪽 만능 카드: 숫자 만능은 숫자는 무엇이든 맞지만 향신료가 없고, 향신료 만능은 향신료는 무엇이든 맞지만 숫자가 없어요. 완전무적 카드는 언제나 참이에요!', '손을 모두 비우면 트로피를 받고 5장을 새로 받아요. 트로피 3개가 모두 나가거나, 한 사람이 2개를 모으거나, 종료 카드가 나오면 끝나요.', '딴 카드 1장은 1점, 트로피는 10점, 손에 남은 카드는 1장에 -1점이에요.'],
   setup(G) { const d = shuffle(K.range(0, 99)); G.D.forEach((p, i) => { p.h = [...d.splice(0, 5), 100 + i]; p.won = 0; p.cup = 0; srt(p); }); G.deck = d; G.deck.splice(Math.max(4, Math.floor(d.length * .22)), 0, 'end'); G.cups = 3; G.pile = 0; G.top = null; G.end = ''; go(G, K.R(G.N)); },
   next(G) { G.top = null; G.pile = 0; G.open = null; go(G, G.lose); },
@@ -28,7 +28,7 @@ kit({
       if (a.do !== 'play' || !d.h.includes(a.x)) return false; if (!canSay(G.top, a.s, a.n)) return G.top ? `${SN[G.top.s]} ${G.top.n === 10 ? '1~3' : G.top.n + '보다 큰 수'}로 불러요.` : '1~3 중에서 불러요.'; d.h.splice(d.h.indexOf(a.x), 1); G.top = { i, x: a.x, s: a.s, n: a.n }; G.pile++; G.last = null; G.yes = []; G.stage = 'ask'; if (!G.cfg.local) { G.total = ASK; G.until = Date.now() + ASK * 1000; } return true;
     }
     if (a.do === 'ok') { G.yes.push(i); if (G.yes.length >= G.N - 1) settle(G); return true; }
-    if (a.do !== 'no' || !['s', 'n'].includes(a.w)) return false; const T = G.top, right = a.w === 's' ? okS(T.x, T.s) : okN(T.x, T.n), w = right ? T.i : i, l = right ? i : T.i; G.open = { ...T, by: i, w: a.w, win: w, lose: l, got: G.pile, right }; G.until = 0; if (right) resolved(G); G.D[w].won += G.pile; if (!G.end) draw(G, l, 2); G.lose = l; K.say(G, `${nm} 님이 도전! ${K.nm(G, w)} 님이 ${G.pile}장을 땄어요.`); G.stage = 'end'; return true;
+    if (a.do !== 'no' || !['s', 'n'].includes(a.w)) return false; const T = G.top, right = a.w === 's' ? okS(T.x, T.s) : okN(T.x, T.n), w = right ? T.i : i, l = right ? i : T.i; G.open = { ...T, by: i, w: a.w, win: w, lose: l, got: G.pile, right }; G.until = 0; if (right) resolved(G); G.D[w].won += G.pile; K.give(G, w); if (!G.end) draw(G, l, 2); G.lose = l; K.say(G, `${nm} 님이 도전! ${K.nm(G, w)} 님이 ${G.pile}장을 땄어요.`); G.stage = 'end'; return true;
   },
   score: (G, i) => ({ label: `트로피 ${G.cups}개 남음`, each: G.D.map((d, j) => [K.nm(G, j), d.won + d.cup * 10]) }),
   view: (G, i) => ({ h: G.D[i].h, ct: G.D.map(d => d.h.length), won: G.D.map(d => d.won), cup: G.D.map(d => d.cup), cups: G.cups, deck: G.deck.length, pile: G.pile, top: G.top && { i: G.top.i, s: G.top.s, n: G.top.n }, yes: G.stage === 'ask' ? G.yes : [], last: G.last, open: G.stage === 'end' ? G.open : null, rows: G.stage === 'over' ? G.rows : null, end: G.end, mk: [i, G.stage, G.pile, G.D[i].h.length].join('|'), go: G.end ? '점수 계산하기' : '새로 시작하기' }),

@@ -12,7 +12,7 @@ const event = (G, i) => { if (!G.ev.length) G.ev = shuffle(EV.flatMap((_, k) => 
 function land(G, i, k = 0) { const d = G.D[i], p = d.at, x = SP[p]; if (UP[p]) { d.at = UP[p]; d.via += ',s' + d.at; G.show.push(['t', `지름길! ${UP[p]}번 칸으로`]); return; } if (DN[p]) { d.at = DN[p]; d.via += ',s' + d.at; G.show.push(['t', `눈더미! ${DN[p]}번 칸으로 뒤로`]); return; } if (!x || k > 2) return; if (x === 'q') { d.q += 5; G.show.push(['t', '보너스 큐브 5개!']); } else if (x === 'e') event(G, i); else if (x === 'd') { const r = 1 + K.R(6); d.at = Math.min(N, p + r); G.rk = K.rk(); d.via += ',d0,w' + d.at; G.show.push(['d', r]); land(G, i, k + 1); } else { d.sp = sp(d.sp + +x); G.show.push(['t', `속도 ${x.replace('-', '−')}`]); } }
 const deal = G => { G.C = K.times(G.cfg.lv, div); G.ck = 0; }, over = G => { const w = G.D.findIndex(d => d.at >= N); if (w < 0) return false; K.finish(G, G.D.map(d => d.at), { unit: '칸', tie: G.D.map((_, i) => i === G.t ? 1 : 0) }); return true; };
 kit({
-  lib: { SP, UP, DN, N }, key: 'semsled', title: '셈셈 눈썰매장', min: 2, max: 4, logs: 4,
+  lib: { SP, UP, DN, N }, key: 'semsled', ownEnd: true, title: '셈셈 눈썰매장', min: 2, max: 4, logs: 4,
   rules: ['저마다 속도계가 있어요. 처음 속도는 30이고, 30부터 99까지 바뀌어요.', '차례가 되면 나눗셈 카드가 나와요. 내 속도를 그 수로 나눠 몫과 나머지를 구해요.', '몫만큼 눈썰매가 달리고, 나머지만큼 큐브를 받아요! 틀리면 제자리에 머물러요.', '달리기 전에 큐브를 쓸 수 있어요. 1개부터 10개까지 내고 그만큼 속도를 올리거나, 7개를 내고 이벤트 카드를 1장 써요.', '멈춘 칸에 그림이 있으면 바로 따라요. 속도 +·−, 큐브 5개, 주사위(더 달리기), 이벤트 카드, 지름길, 눈더미가 있어요.', '초급은 나눗셈 카드 1장, 상급은 2장으로 두 번 달려요.', '도착점을 먼저 지나면 이겨요!'],
   options: [{ key: 'lv', label: '코스', values: [[1, '초급 (카드 1장)'], [2, '상급 (카드 2장)']], def: 1 }],
   setup(G) { G.D.forEach(d => { d.at = 0; d.q = 0; d.sp = 30; }); G.ev = []; G.show = []; G.t = K.R(G.N); G.stage = 'play'; deal(G); }, next() {},

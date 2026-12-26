@@ -9,7 +9,7 @@ const NEON = [['황금 조개', '#ffc93c', '<path d="M50 62Q20 60 16 34Q32 16 50
 const sign = k => `<svg class="sg" viewBox="0 0 100 96" aria-hidden="true"><rect x="2" y="2" width="96" height="92" rx="13" fill="#120a26" stroke="${NEON[k][1]}" stroke-width="3"/>${K.times(9, j => `<circle cx="${10 + j * 10}" cy="8" r="1.800" fill="${j % 2 ? '#fff' : NEON[k][1]}"/>`).join('')}<g transform="translate(8 9) scale(.84)">${NEON[k][2]}</g><circle cx="84" cy="80" r="13" fill="${NEON[k][1]}"/><text x="84" y="87" font-size="19" font-weight="900" text-anchor="middle" fill="#120a26">${k + 1}</text><text x="36" y="86" font-size="11.500" font-weight="800" text-anchor="middle" fill="${NEON[k][1]}">${NEON[k][0]}</text></svg>`;
 const PIP = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
 const die = (v, c) => `<span class="ld" style="--c:${K.col[c]}" ${v ? `role="img" aria-label="${v}"` : ''}>${v ? K.times(9, i => `<i class="${PIP[v].includes(i) ? 'p' : ''}"></i>`).join('') : ''}</span>`;
-const bill = (v, off) => `<span class="lv-m ${off ? 'off' : ''}">${v}만</span>`;
+const bill = (v, off, w) => `<span class="lv-m ${off ? 'off' : ''}" ${w === undefined ? '' : `data-own="${w}"`}>${v}만</span>`;
 document.body.classList.add('b-lasvegas');
 kit({
   key: 'lasvegas', title: '라스베가스', min: 2, max: 5, open: true,
@@ -28,7 +28,7 @@ kit({
     const play = V.stage === 'play', end = V.stage === 'end', ds = (n, v, c, k = '') => K.times(n, () => die(v, c)).join('');
     const seat = (i, me) => [`<em>${V.W[i]}만</em>`, play ? `<div class="lv-l">${ds(V.L[i], 0, C[i])}</div>` : '', ''];
     if (V.over) return u.table({ k: 'lv2', seat, mid: '' });
-    const cas = V.C.map((c, k) => { const tie = c.d.map((n, i) => n && c.d.filter(x => x === n).length > 1); return `<section class="lv-c" style="--n:${NEON[k][1]}" aria-label="${k + 1}번 카지노">${sign(k)}<div class="lv-b">${c.b.map((v, j) => play ? bill(v) : `<div class="lv-w">${bill(v, c.w[j] == null)}<span>${c.w[j] == null ? '주인 없음' : `→ ${u.nm(c.w[j])}`}</span></div>`).join('')}</div><div class="lv-d">${c.d.map((n, i) => n ? `<span class="${tie[i] ? 'tie' : ''}" title="${u.nm(i)} ${n}개">${ds(n, k + 1, C[i])}</span>` : '').join('')}</div></section>`; }).join('');
+    const cas = V.C.map((c, k) => { const tie = c.d.map((n, i) => n && c.d.filter(x => x === n).length > 1); return `<section class="lv-c" style="--n:${NEON[k][1]}" aria-label="${k + 1}번 카지노">${sign(k)}<div class="lv-b">${c.b.map((v, j) => play ? bill(v) : `<div class="lv-w">${bill(v, c.w[j] == null, c.w[j] ?? -1)}<span>${c.w[j] == null ? '주인 없음' : `→ ${u.nm(c.w[j])}`}</span></div>`).join('')}</div><div class="lv-d">${c.d.map((n, i) => n ? `<span class="${tie[i] ? 'tie' : ''}" title="${u.nm(i)} ${n}개">${ds(n, k + 1, C[i])}</span>` : '').join('')}</div></section>`; }).join('');
     const G = [...new Set(V.dice)], roll = `<div class="lv-r" data-dice="${V.rk}" data-late data-by="${V.t}">${G.map(v => { const n = V.dice.filter(x => x === v).length, s = `${ds(n, v, C[V.t])}`; return V.mine ? `<button class="grp" data-a="${K.J({ do: 'put', v })}" aria-label="${v}번 카지노에 ${n}개 놓기">${s}</button>` : `<span class="grp">${s}</span>`; }).join('')}</div>`;
     const mid = `<div class="lv-g">${cas}</div>` + u.msg(end ? `${V.rd}라운드 상금 나누기` : u.mineT(), end ? '개수가 같은 사람들은 서로 무효예요.' : V.mine ? '' : '주사위를 굴렸어요.') + (play && !V.mine ? roll : '');
     return u.table({ k: 'lv2', seat, mid, act: play && V.mine ? `<p><b>놓을 눈을 하나 골라요.</b> 고른 눈의 주사위를 모두 같은 번호 카지노에 놓아요.</p>${roll}` : '', now: play ? [V.t] : [] });

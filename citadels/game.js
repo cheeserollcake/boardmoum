@@ -21,7 +21,7 @@ const COINS = '<svg viewBox="0 0 30 26" width="22" aria-hidden="true"><ellipse c
 document.body.classList.add('b-citadels');
 kit({
   lib: { B: B, INC, cost, raze, has, val },
-  key: 'citadels', title: '시타델', min: 4, max: 7, logs: 4,
+  key: 'citadels', ownEnd: true, title: '시타델', min: 4, max: 7, logs: 4,
   rules: ['라운드마다 왕관을 가진 사람부터 몰래 역할을 하나씩 골라요.', '역할 번호 순서(암살자 1 → 장군 8)대로 차례를 해요. 누가 어떤 역할인지는 차례가 되어야 밝혀져요.', '차례가 되면 금화 2개를 받거나, 카드 2장을 보고 1장을 가져요. 그다음 건물을 한 채 지을 수 있어요.', '건물은 적힌 값만큼 금화를 내고 지어요. 같은 건물은 두 번 지을 수 없어요.', '역할마다 특별한 능력을 한 번 쓸 수 있어요.', '누군가 정한 수만큼 건물을 지으면 그 라운드까지만 하고 끝나요.', '점수는 건물값의 합이에요. 5가지 색을 모두 지으면 +3점, 가장 먼저 완성하면 +4점, 나중에 완성하면 +2점이에요.', ...R.slice(1).map((r, i) => `${i + 1} ${r[0]}: ${r[1]}`)],
   options: [{ key: 'size', label: '도시 크기', values: [[5, '5채 (짧게)'], [7, '7채'], [8, '8채']], def: 7 }],
   setup(G) { G.deck = shuffle(B.flatMap((b, i) => Array(b[3]).fill(i))); G.junk = []; G.D.forEach(d => { d.c = 2; d.h = G.deck.splice(0, 4); d.city = []; }); G.crown = K.R(G.N); G.first = -1; draft(G); },

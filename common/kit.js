@@ -10,6 +10,7 @@
      view(G, i) → V, html(V, u), score(G, i)
    })
    화면의 버튼: data-a 보내기, data-s 고르기, data-t 여러 개 고르기, data-in 글 쓰는 칸 */
+const WIDE = /^(ct|hb|dm|pr|cr|pz|sl)\b/;
 const K = {
   R: n => Math.floor(Math.random() * n), one: a => a[Math.floor(Math.random() * a.length)],
   range: (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i), sum: a => a.reduce((x, y) => x + y, 0),
@@ -21,9 +22,13 @@ const K = {
   next: (G, i, ok = () => true) => { for (let k = 1; k <= G.N; k++) { const j = (i + k) % G.N; if (ok(j)) return j; } return -1; },
   finish(G, pts, o = {}) {                         // 점수로 끝내기. o.low 낮은 점수가 이김, o.tie 같은 점수일 때 견줄 값
     const s = o.low ? 1 : -1, t = o.tie || pts.map(() => 0), L = pts.map((p, i) => [i, p]).sort((a, b) => s * (a[1] - b[1]) || t[b[0]] - t[a[0]]), w = L.filter(x => x[1] === L[0][1] && t[x[0]] === t[L[0][0]]);
-    G.rank = L.map(([i, p]) => [i, p + (o.unit ?? '점')]); G.title = w.map(x => K.nm(G, x[0])).join(', ') + ' 님 승리!'; G.stage = 'over';
+    G.rank = L.map(([i, p]) => [i, p + (o.unit ?? '점')]); G.title = w.map(x => K.nm(G, x[0])).join(', ') + ' 님 승리!'; G.was = G.stage; G.stage = 'over';
   },
-  win(G, title, rank = null) { G.title = title; G.rank = rank; G.stage = 'over'; },
+  win(G, title, rank = null) { G.title = title; G.rank = rank; G.was = G.stage; G.stage = 'over'; },
+  // 앉은 사람 얼굴: 사람마다 색이 다름
+  face: i => FACE_SVG(i),
+  // 카드를 가져가는 사람. 바로 다음 그림에서 카드가 그 사람 자리로 날아감
+  give(G, i) { G.to = [i, G.n + 1]; },
   J: x => BG.esc(JSON.stringify(x)), rk: () => K.R(1e9) + 1,
   // 걷는 말: w 말 이름, at 지금 칸, x 덧붙일 표시(MOTION이 읽음)
   wk: (svg, w, at, x = '') => svg.replace('<svg', `<svg data-w="${w}" data-at="${at}" ${x}`),
@@ -57,9 +62,9 @@ function kit(g) {
          o.k 꾸밈 이름, o.seat(i, me) → [이름 옆 글, 자리 내용], o.mid 가운데, o.ord 앉은 순서(없으면 이름 순서), o.now 표시할 사람들, o.act 내 자리 아래의 할 일 */
       table: o => {
         const N = V.P.length, S = o.ord || K.range(0, N - 1), b = api.local ? 0 : Math.max(0, S.indexOf(V.me)), now = o.now ?? (V.over ? [] : [V.t]), SEAT = ['', 't', 'lr', 'ltr', 'lttr', 'ltttr', 'llttrr', 'lltttrr', 'llttttrr', 'lltttttrr'][N - 1] ?? 'll' + 't'.repeat(Math.max(1, N - 5)) + 'rr';
-        const one = (i, me) => { const [h, x, k = ''] = o.seat(i, me); return `<section class="tb-s ${me ? 'me' : ''} ${now.includes(i) ? 'now' : ''} ${k}" data-p="${i}"><h3><span>${esc(V.P[i])}${me && !api.local && !V.over ? ME : ''}</span>${h || ''}</h3>${x || ''}</section>`; };
+        const one = (i, me) => { const [h, x, k = ''] = o.seat(i, me); return `<section class="tb-s ${me ? 'me' : ''} ${now.includes(i) ? 'now' : ''} ${k}" data-p="${i}"><h3>${K.face(i)}<span>${esc(V.P[i])}${me && !api.local && !V.over ? ME : ''}</span>${h || ''}</h3>${x || ''}</section>`; };
         const G = { l: '', t: '', r: '' }; if (o.side) { S.forEach((_, k) => { const i = S[(b + k) % N]; if (i !== S[b]) G[o.side(i)] += one(i); }); if (o.names) { G.l = `<p class="tb-tm">${o.names[0]}</p>` + G.l; G.r = `<p class="tb-tm">${o.names[1]}</p>` + G.r; } } else [...SEAT].forEach((c, k) => G[c] += one(S[(b + k + 1) % N]));
-        return `<div class="tb ${o.k || ''} ${o.side ? 'team' : ''} o${N - 1}"><div class="tb-l">${G.l}</div><div class="tb-t">${G.t}</div><div class="tb-r">${G.r}</div><div class="tb-c">${o.mid || ''}</div><div class="tb-m">${one(S[b], true)}${o.act ? `<div class="tb-a">${o.act}</div>` : ''}</div></div>`;
+        return `<div class="tb ${o.k || ''} ${o.side ? 'team' : ''} o${N - 1} ${WIDE.test(o.k || '') ? 'wd' : ''}"><div class="tb-l">${G.l}</div><div class="tb-t">${G.t}</div><div class="tb-r">${G.r}</div><div class="tb-c">${o.mid || ''}</div><div class="tb-m">${one(S[b], true)}${o.act ? `<div class="tb-a">${o.act}</div>` : ''}</div></div>`;
       },
       // 덮인 더미: 남은 장수만큼 두꺼움
       pile: (n, back = '', o = {}) => `<div class="pk" role="img" aria-label="${o.t || '더미'} ${n}장" style="--n:${Math.min(12, Math.ceil(n / (o.per || 5)))}"><span>${n ? back : ''}</span><b>${o.t || ''} ${n}장</b></div>`,
@@ -76,11 +81,12 @@ function kit(g) {
     act: (G, id, a) => act(G, idx(G, id), a),
     skip(G, id) { const i = idx(G, id); if (g.pass?.(G, i)) { G.n++; return; } const M = g.moves(G, i); if (M.length) act(G, i, K.one(M)); },
     view(G, id) {
-      const i = idx(G, id), V = { ...g.view(G, i), me: i, t: G.t, P: G.players.map(p => p.name), rd: G.rd, stage: G.stage, n: G.n, over: G.stage === 'over', log: G.log.slice(-(g.logs ?? 3)), quiet: g.quiet };
+      const i = idx(G, id), V = { ...g.view(G, i), me: i, t: G.t, P: G.players.map(p => p.name), rd: G.rd, stage: G.stage, n: G.n, over: G.stage === 'over', log: G.log.slice(-(g.logs ?? 3)), quiet: g.quiet }; if (G.to?.[1] === G.n) V.to = G.to[0];
+      if (V.over && G.was && !g.final && !g.ownEnd) try { V.endV = { ...V, over: false, stage: G.was, mine: false, wait: [], ...g.view({ ...G, stage: G.was }, i) }; } catch (e) { V.endV = null; }   // 끝난 순간의 판을 그대로 둠
       V.k ??= G.rd + G.stage; V.score = g.score?.(G, i); if (V.over) { V.title = G.title; V.rank = G.rank; let r = 0; V.fin = { title: G.title, bad: /끝났어요|터졌어요|아무도 못|중 0번/.test(G.title), rank: G.rank?.map(([j, s], k, A) => [K.nm(G, j), s, r = k && A[k - 1][1] === s ? r : k + 1]), ...g.fin?.(G, i) }; } return V;
     },
     html(V, api) {
-      const u = ui(V, api), body = V.over && g.final ? g.final(V, u) : g.html(V, u);
+      const u = ui(V, api), last = V.endV && (() => { try { return g.html(V.endV, ui({ ...V.endV, over: false }, api)); } catch (e) { console.error('last', g.key, e); return ''; } })(), body = last || (V.over && g.final ? g.final(V, u) : g.html(V, u));
       return K.j((V.over && !body ? `<h2 class="big">${api.esc(V.title)}</h2>${V.rank ? `<table class="tbl">${V.rank.map(([i, s], k) => `<tr><td>${k + 1}</td><td>${u.nm(i)}</td><td>${api.esc(s)}</td></tr>`).join('')}</table>` : ''}` : body) + (V.stage === 'end' ? u.btn(V.go || '다음 라운드', { do: 'next', n: V.n }, { k: 'go wide' }) : '')) + log(V);
     },
     wire(el, V, api) {
