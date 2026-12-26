@@ -22,7 +22,7 @@ const SOUNDS = {
   starletter: { play: 'card' }, skull: { put: 'place', bid: 'ding', pass: 'click', open: (a, G) => G.stage === 'lose' || G.stage === 'end' && G.by !== undefined && !G.good ? 'boom' : 'card', lose: 'draw' },
   skullking: { bid: 'click', play: (a, G) => G.tr.length ? 'card' : 'card+ok' }, tichu: { play: 'card', pass: 'click', small: 'bell', grand: a => a.y ? 'bell' : 'click', give: 'card', take: 'deal', dragon: 'whoosh' },
   sweetspicy: { play: 'card', draw: 'draw', ok: 'click', no: (a, G) => G.open?.right ? 'good' : 'bad' }, dalmuti: { pick: (a, G) => G.stage === 'open' ? 'draw+drum' : 'draw', ok: 'click', play: 'card', pass: 'click', back: 'deal', rev: a => a.y ? 'tada' : 'click' },
-  themind: { play: (a, G) => G.ev?.ok === false ? 'bad' : 'card', star: 'gem', ok: 'click' }, deepsea: { go: ['dice', { n: 2 }], take: 'bubble', drop: 'bubble', pass: 0 },
+  themind: { play: (a, G) => G.ev?.ok === false ? 'bad' : 'card', star: 'gem', ok: 'click' }, deepsea: { go: (a, G) => [G.roll?.w ? 'air+dice' : 'dice', { n: G.roll?.w || 0 }], take: 'bubble', drop: 'bubble', pass: 0 },
   // 판과 말
   chickenchacha: { flip: (a, G) => G.up?.hit ? 'card+good' : 'card', ok: 'card' }, tikitopple: { use: 'place' }, saboteur: { path: 'dig', tool: (a, G) => G.lastT === 'break' ? 'mallet' : 'ratchet', rock: 'boom', map: 'draw', drop: 'card' },
   splendor: { take: 'gem', toss: 'chip', keep: (a, G, i) => 'card+coin', buy: 'card+chip', noble: 'tada', rest: 'click' }, citadels: { gold: 'coin', tax: 'coin', cards: 'draw', keep: 'card', build: 'place', pick: 'card', kill: 'sneak', rob: 'sneak', swap: 'whoosh', redo: 'deal', raze: 'boom' },

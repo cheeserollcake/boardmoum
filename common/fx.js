@@ -51,6 +51,7 @@ const SND = (() => {
     dig: k => K6(3).forEach(i => k.noise(i * .1, .09, 800 - i * 90, .5, { q: .8, p: 2 })),
     boom: k => { k.noise(0, .5, 340, 1.1, { w: 'lowpass', p: 3 }); k.tone(110, 0, .55, { to: 36, v: .6 }); },
     bubble: k => K6(4).forEach(i => k.tone(260 + i * 70, i * .08, .1, { to: 560 + i * 90, v: .13 })),
+    air: (k, a) => { const T = .75 + Math.min(4, a?.n || 1) * .28; for (let t = 0; t < T; t += k.rnd(.035, .1)) { const f = k.rnd(230, 620), l = k.rnd(.05, .11); k.tone(f, t, l, { to: f * k.rnd(1.7, 2.6), v: k.rnd(.07, .17) }); } k.noise(0, T, 480, .13, { q: .9, swell: 1, w: 'lowpass' }); [T, T + .09].forEach((t, i) => k.tone(520 + i * 240, t, .08, { to: 1150 + i * 300, v: .12 })); },   // 뽀글뽀글
     flap: k => K6(3).forEach(i => k.noise(i * .07, .06, 1200, .34, { to: 600, q: .8 })),
     dog: k => seq(k, [[523, 0, .09, .16], [698, .09, .16, .16]]),
     drum: k => { for (let t = 0, g = .06; t < 1.15; t += g) k.noise(t, .05, 230, .32 + t * .35, { w: 'lowpass', p: 3 }); k.noise(1.2, .5, 5200, .3, { w: 'highpass', p: 3 }); knock(k, 1.2, 1, .7); },   // 두구두구… 짠

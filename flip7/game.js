@@ -31,7 +31,7 @@ document.body.classList.add('b-flip7');
 kit({
   lib: { worth, live, deck },
   key: 'flip7', title: '플립7', min: 3, max: 10, open: true,
-  rules: ['숫자 카드는 12가 12장, 11이 11장 … 1이 1장, 0이 1장 있어요. 큰 숫자일수록 또 나오기 쉬워요.', '차례가 되면 한 장 더 받거나 멈춰요. 멈추면 숫자를 모두 더한 만큼 점수를 얻어요.', '이미 가진 숫자가 또 나오면 터져서 이번 라운드는 0점이에요.', '서로 다른 숫자 7장을 모으면 15점을 더 얻고 라운드가 바로 끝나요.', "'얼음'은 고른 사람을 그 자리에서 멈추게 해요. '세 장 더'는 고른 사람이 세 장을 연달아 받아요. '한 번 더'는 터질 때 한 번 살려 줘요.", '+ 카드는 점수를 더하고, x2 카드는 숫자의 합을 두 배로 만들어요.', '라운드가 끝났을 때 목표 점수를 넘은 사람 중 점수가 가장 높은 사람이 이겨요.'],
+  rules: ['숫자 카드는 12가 12장, 11이 11장 … 1이 1장, 0이 1장 있어요. 큰 숫자일수록 또 나오기 쉬워요.', '가운데에는 뒤집어 놓은 더미만 있어요. 차례가 되면 더미 맨 위에서 한 장을 받아 내 앞에 놓거나, 멈춰요. 멈추면 내 앞의 숫자를 모두 더한 만큼 점수를 얻어요.', '이미 가진 숫자가 또 나오면 터져서 이번 라운드는 0점이에요.', '서로 다른 숫자 7장을 모으면 15점을 더 얻고 라운드가 바로 끝나요.', "'얼음'은 고른 사람을 그 자리에서 멈추게 해요. '세 장 더'는 고른 사람이 더미에서 세 장을 연달아 받아요. 받는 도중에 같은 숫자가 나오면 바로 터져요. '한 번 더'는 터질 때 한 번 살려 줘요.", '+ 카드는 점수를 더하고, x2 카드는 숫자의 합을 두 배로 만들어요.', '라운드가 끝났을 때 목표 점수를 넘은 사람 중 점수가 가장 높은 사람이 이겨요.'],
   options: [{ key: 'goal', label: '목표 점수', values: [[100, '100점'], [150, '150점'], [200, '200점']], def: 200 }],
   setup(G) { G.deck = deck(); G.pile = []; G.D.forEach(d => d.pts = 0); round(G); },
   next(G) { if (G.last) return K.finish(G, G.D.map(d => d.pts)); G.rd++; round(G); },
@@ -51,9 +51,9 @@ kit({
     const st = V.stage, end = st === 'end' || V.over, top = Math.max(...V.D.map(d => d.pts)), Q = V.q;
     const row = (d, me) => { const L = d.c.map((x, j) => face(x, { bad: d.b && j === d.c.length - 1 })); return `<div class="f7-r ${me ? 'me' : ''}">${me ? K.times(7, k => L[k] ? L[k] : `<span class="f7-e">${k + 1}</span>`).join('') + L.slice(7).join('') : L.join('') || '<span class="mini">아직 카드가 없어요</span>'}</div>${d.m.length || d.h ? `<div class="f7-r x">${d.m.map(x => face(x)).join('')}${d.h ? face('heart') : ''}</div>` : ''}`; };
     const seat = (i, me) => { const d = V.D[i], aim = Q && V.mine && Q.can.includes(i); return [`<em>${d.pts}점</em><small>${d.b ? '터졌어요!' : d.on ? end ? `+${d.w}` : `지금 ${d.w}` : d.b ? '' : `+${d.w} ${end ? '' : '멈춤'}`}</small>`, row(d, me) + (aim ? u.btn(i === V.me && !u.local ? '나에게 쓰기' : `${u.nm(i)} 님에게 쓰기`, { do: 'aim', j: i }, { k: 'go f7-aim' }) : ''), (d.b ? 'bust' : d.on || end ? '' : 'dim') + (d.c.length === 7 && !d.b ? ' seven' : '')]; };
-    const last = V.lastC != null ? `<div class="f7-new" data-n="${V.n}">${face(V.lastC)}</div>` : '';
-    const mid = `<div class="f7-m">${u.pile(V.left, '<span class="f7-c back"><i>7</i></span>', { per: 8 })}${last}<div class="f7-goal"><b>${V.goal}</b><small>점 먼저</small></div></div>` + (V.over ? '' : end ? u.msg(V.seven >= 0 ? `${u.nm(V.seven)} 님, 플립 7! +15점` : `${V.rd}라운드 끝`) : Q ? u.msg(V.mine ? `'${NAME[Q.x]}'{을} 누구에게 쓸까요?` : `${u.nm(V.t)} 님이 '${NAME[Q.x]}' 쓸 사람을 골라요`) : u.msg(u.mineT()));
-    const me = V.D[u.local ? V.t : V.me], act = st === 'play' && V.mine ? `<div class="act">${u.btn('한 장 더!', { do: 'hit' })}${u.btn(`멈추고 ${me.w}점 받기`, { do: 'stay' }, { k: '', dis: !me.c.length && !me.m.length })}</div>` : '';
+    const last = Q ? `<div class="f7-new" data-n="${V.n}">${face(Q.x)}</div>` : '';   // 가운데에는 더미만. 뽑은 카드는 바로 그 사람 앞에 놓임
+    const mid = `<div class="f7-m">${u.pile(V.left, '<span class="f7-c back"><i>7</i></span>', { per: 8 })}${last}<div class="f7-goal"><b>${V.goal}</b><small>점 먼저</small></div></div>` + (V.over ? '' : end ? u.msg(V.seven >= 0 ? `${u.nm(V.seven)} 님, 플립 7! +15점` : `${V.rd}라운드 끝`) : Q ? u.msg(V.mine ? `'${NAME[Q.x]}'{을} 누구에게 쓸까요?` : `${u.nm(V.t)} 님이 '${NAME[Q.x]}' 쓸 사람을 골라요`) : u.msg(u.mineT(), V.mine ? '더미에서 한 장 더 받거나, 멈추고 점수를 지켜요.' : ''));
+    const me = V.D[u.local ? V.t : V.me], act = st === 'play' && V.mine ? `<div class="act">${u.btn('더미에서 한 장 더!', { do: 'hit' })}${u.btn(`멈추고 ${me.w}점 받기`, { do: 'stay' }, { k: '', dis: !me.c.length && !me.m.length })}</div>` : '';
     return u.table({ k: 'f7', seat, mid, act, now: end ? [] : [V.t] });
   },
 });

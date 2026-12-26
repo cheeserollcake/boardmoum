@@ -71,7 +71,7 @@ playGame({
     return V;
   },
   html(V, { esc, mem }) {
-    const card = (w, x = '', in_ = '') => `<div class="sc-card ${x}">${PAPER}${w.map((t, i) => `<span class="w${i}" style="--n:${t.length}">${esc(t)}</span>`).join('')}${in_}</div>`;
+    const card = (w, x = '', in_ = '') => { const q = [...w].sort(); return `<div class="sc-card ${x}" data-k="${esc(q.join('_'))}" data-r="${w.indexOf(q[0])}">${PAPER}${w.map((t, i) => `<span class="w${i}" style="--n:${t.length}">${esc(t)}</span>`).join('')}${in_}</div>`; };
     const board = (side, cell) => `<div class="sc-board">${LEAF}<div class="c">${[0, 1, 3, 2].map(cell).join('')}</div>${[0, 1, 2, 3].map(i => `<div class="sc-side s${i}">${side(i)}</div>`).join('')}</div>`;
     const stack = t => [...t].map(c => `<i>${esc(c)}</i>`).join('');
     const box = i => { const a = `id="k${i}" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${SIDE[i]} 힌트"`; return i % 2 ? `<div class="sc-vb ph" data-ph="${SIDE[i]}힌트"><div class="sc-v" aria-hidden="true">${stack(SIDE[i] + '힌트')}</div><input ${a}></div>` : `<input class="kin" ${a} placeholder="${SIDE[i]} 힌트">`; };   // 왼쪽과 오른쪽은 한 글자씩 세로로

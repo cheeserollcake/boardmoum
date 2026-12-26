@@ -605,7 +605,7 @@ function render() {
 }
 
 /* ---------- 설명 보기 ---------- 진짜 화면을 장면마다 차려서 보여 줌 */
-const HOWG = { title: '모자이크', panel: SIM_PAGE };
+const HOWG = { key: 'mosaic', title: '모자이크', panel: SIM_PAGE };
 function howFilm() {
   me = { id: 'howme', name: '민준' };
   const base = () => { clearInterval(tick); clearTimeout(botT); S = { code: '', host: true, practice: 'friends', bags: {}, book: null, room: { code: '', v: 1, phase: 'lobby', round: 0, score: 0, pts: {}, players: [], out: [], order: [], deal: {}, results: {}, cfg: { sec: 30, level: 1 } } }; S.room.players = [{ id: me.id, name: '민준' }, ...['서연', '도윤', '지우'].map((name, i) => ({ id: 'bot' + i, name, ...B.roll(5, []) }))]; startRound(); clearTimeout(botT); shown = ''; },
