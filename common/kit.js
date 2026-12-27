@@ -64,10 +64,10 @@ function kit(g) {
       /* 둘러앉은 탁자: 내가(한 대로 할 때는 첫 사람이) 늘 아래, 다음 사람부터 왼쪽에서 시계 방향.
          o.k 꾸밈 이름, o.seat(i, me) → [이름 옆 글, 자리 내용], o.mid 가운데, o.ord 앉은 순서(없으면 이름 순서), o.now 표시할 사람들, o.act 내 자리 아래의 할 일 */
       table: o => {
-        const N = V.P.length, S = o.ord || K.range(0, N - 1), b = api.local ? 0 : Math.max(0, S.indexOf(V.me)), now = o.now ?? (V.over ? [] : [V.t]), SEAT = ['', 't', 'lr', 'ltr', 'lttr', 'ltttr', 'llttrr', 'lltttrr', 'llttttrr', 'lltttttrr'][N - 1] ?? 'll' + 't'.repeat(Math.max(1, N - 5)) + 'rr';
+        const N = V.P.length, S = o.ord || K.range(0, N - 1), b = api.local ? 0 : Math.max(0, S.indexOf(V.me)), now = o.now ?? (V.over ? [] : [V.t]), SEAT = ['', 't', 'lr', 'ltr', 'lttr', 'ltttr', 'llttrr', 'lltttrr', 'llttttrr', g.ring ? 'llltttrrr' : 'lltttttrr'][N - 1] ?? 'll' + 't'.repeat(Math.max(1, N - 5)) + 'rr';
         const one = (i, me) => { const [h, x, k = ''] = o.seat(i, me); return `<section class="tb-s ${me ? 'me' : ''} ${now.includes(i) ? 'now' : ''} ${k}" data-p="${i}"><h3><span>${esc(V.P[i])}${me && !api.local && !V.over ? ME : ''}</span>${h || ''}</h3>${x || ''}</section>`; };
         const G = { l: '', t: '', r: '' }; if (o.side) { S.forEach((_, k) => { const i = S[(b + k) % N]; if (i !== S[b]) G[o.side(i)] += one(i); }); if (o.names) { G.l = `<p class="tb-tm">${o.names[0]}</p>` + G.l; G.r = `<p class="tb-tm">${o.names[1]}</p>` + G.r; } } else [...SEAT].forEach((c, k) => G[c] += one(S[(b + k + 1) % N]));
-        return `<div class="tb ${o.k || ''} ${o.side ? 'team' : ''} o${N - 1}"><div class="tb-l">${G.l}</div><div class="tb-t">${G.t}</div><div class="tb-r">${G.r}</div><div class="tb-c">${o.mid || ''}</div><div class="tb-m">${one(S[b], true)}${o.act ? `<div class="tb-a">${o.act}</div>` : ''}</div></div>`;
+        return `<div class="tb ${o.k || ''} ${o.side ? 'team' : ''} ${g.ring && !o.side ? 'ring' : ''} o${N - 1}"><div class="tb-l">${G.l}</div><div class="tb-t">${G.t}</div><div class="tb-r">${G.r}</div><div class="tb-c">${o.mid || ''}</div><div class="tb-m">${one(S[b], true)}${o.act ? `<div class="tb-a">${o.act}</div>` : ''}</div></div>`;
       },
       // 덮인 더미: 남은 장수만큼 두꺼움
       pile: (n, back = '', o = {}) => `<div class="pk" role="img" aria-label="${o.t || '더미'} ${n}장" style="--n:${Math.min(12, Math.ceil(n / (o.per || 5)))}"><span>${n ? back : ''}</span><b>${o.t || ''} ${n}장</b></div>`,

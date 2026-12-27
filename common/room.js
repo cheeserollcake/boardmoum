@@ -22,9 +22,9 @@ const PRACTICE = parent !== window && /^#(sim-\d+|how)$/.test(location.hash), ME
 const cut = (x, n = 20) => String(x ?? '').trim().replace(/\s+/g, ' ').slice(0, n);
 /* 답 인정 투표. 투표할 사람이 모두 골라야 끝나고, 절반을 넘어야 인정(동점은 인정 안 함). votes: { 사람: true 인정 / false 오답 / null 건너뜀 } */
 const VOTE = {
-  left: (votes, who) => who.filter(p => !(p in votes)), won: (votes, who) => who.filter(p => votes[p] === true).length * 2 > who.length,
-  text(votes) { const a = Object.values(votes), y = a.filter(v => v === true).length, n = a.filter(v => v === false).length, z = a.length - y - n; return `투표 결과: 인정 ${y}표, 오답 ${n}표${z ? `, 안 고름 ${z}명` : ''}`; },
-  RULE: '답이 똑같지 않으면 투표로 정해요. 모두 골라야 끝나고, 절반이 넘게 인정해야 정답이에요. 동점이면 인정되지 않아요.',
+  left: (votes, who) => who.filter(p => !(p in votes)), won: (votes, who) => { const L = who.filter(p => typeof votes[p] === 'boolean'); return L.filter(p => votes[p]).length * 2 > L.length; },   // 기권(null)은 빼고 셈
+  text(votes) { const a = Object.values(votes), y = a.filter(v => v === true).length, n = a.filter(v => v === false).length, z = a.length - y - n; return `투표 결과: 인정 ${y}표, 오답 ${n}표${z ? `, 기권 ${z}명` : ''}`; },
+  RULE: '답이 똑같지 않으면 투표로 정해요. 15초 안에 고르지 않으면 기권이고, 고른 사람의 절반이 넘게 인정해야 정답이에요. 동점이면 인정되지 않아요.',
 };
 const LEVEL_OPT = { key: 'level', label: '단어 단계', values: [[1, '1단계'], [2, '2단계'], [3, '3단계']], def: 1 };
 /* 그림: 1000x750 좌표. 획 { c: 색, w: 굵기, p: [x,y,...] } */
@@ -43,6 +43,8 @@ function playGame(game) {
   const $ = (s, r = document) => r.querySelector(s), app = $('#app'), foot = $('#score'), { esc } = BG, KEY = 'bg.room.' + game.key, MAXP = game.max;
   const SIM = parent !== window && /^#sim-\d+$/.test(location.hash), PAGE = game.panel || location.href.split('#')[0];
   const START = Math.min(game.max, Math.max(game.min, 4));
+  /* 글을 쓰는 중에는 다른 사람 소식으로 화면을 다시 그리지 않음. 보낸 직후(sentT)는 빼고 */
+  let sentT = 0; const typing = () => { const e = document.activeElement; return !!e && e.matches('input:not([type=checkbox]):not([type=radio]),textarea') && app.contains(e); };
   let composing = false, me = SIM ? { id: '', name: '' } : BG.load('bg.mosaic.me', null) || { id: BG.rid(6), name: '' };
   let drawn = '', S = null, net = null, beat = null, links = 0, joinT = null, sentAt = 0, last = '', busy = false, dirty = false, until = 0, expired = false, paused = false, toastT = null;
   const FRIENDS = ['지우', '하준', '서연', '도윤', '수아', '민재', '예린', '시우', '채원', '건우', '나은', '도현', '민서'];
@@ -71,11 +73,18 @@ function playGame(game) {
     if (a) { if (!game.act(JSON.parse(JSON.stringify(S.G)), id, a)) return false; if (S.nx?.a && JSON.stringify(S.nx.a) !== JSON.stringify(a)) S.nx = null; }   // 이미 지난 라운드의 것은 무시
     S.nx ||= { a: null, ids: [] }; if (a) S.nx.a = a; if (!S.nx.ids.includes(id)) S.nx.ids.push(id); return allReady();
   }
-  /* 30초 동안 누르지 않은 사람이 있어도 다음으로 넘어감. 기다리는 동안 판이 바뀌면 처음부터 다시 셈 */
-  const REST = 30, nextOf = G => G.n !== undefined ? { do: 'next', n: G.n } : { do: 'next', k: G.round ?? G.b ?? G.turn };
+  /* 15초 동안 누르지 않은 사람이 있어도 다음으로 넘어감. 기다리는 동안 판이 바뀌면 처음부터 다시 셈 */
+  const REST = 15, nextOf = G => G.n !== undefined ? { do: 'next', n: G.n } : { do: 'next', k: G.round ?? G.b ?? G.turn };
   let rs = { k: '', t: 0 }; function rest30(now) {
-    const G = S.phase === 'play' && S.G, r = G && ['result', 'end'].includes(G.stage) ? [G.stage, G.n, G.round, G.b, G.turn, G.rd].join() : ''; if (r !== rs.k) rs = { k: r, t: now }; if (!r || now - rs.t < REST * 1000) return; rs = { k: '', t: 0 };
+    const G = S.phase === 'play' && S.G, r = G && ['result', 'end'].includes(G.stage) ? [G.stage, G.n, G.round, G.b, G.turn, G.rd].join() : ''; if (r !== rs.k) rs = { k: r, t: now }; if (r) rs.t = Math.max(rs.t, Math.min(now, G.hold || 0)); if (!r || now - rs.t < REST * 1000) return; rs = { k: '', t: 0 };
     const P = game.pending(G), a = S.nx?.a || nextOf(G); let ok = false; if (P.length) { for (const id of [...P]) ok = game.act(G, id, a) === true || ok; if (!ok) P.forEach(id => game.skip(G, id)), ok = true; } else for (const p of S.order) if (game.act(G, p.id, a) === true) { ok = true; break; } S.nx = null; if (ok) { S.mv = { n: Date.now() + Math.random(), i: -1, a: 'next' }; think = {}; changed(); }
+  }
+  /* 투표: 시작하고 15초가 지나도록 고르지 않은 사람은 기권. 공개하는 연출이 끝난 뒤부터 셈. 한 대로 돌려 가며 할 때는 재지 않음 */
+  const VOTING = { chameleon: ['vote'], fakeartist: ['vote', 'judge'], eraser: ['judge'], fivesec: ['judge'], blitz: ['ok'], grabmic: ['vote'], justone: ['judge', 'check'], owlsecret: ['judge'], raon: ['vote', 'judge'], raonline: ['judge'] }, VS = 15;
+  const inVote = x => !!x && !S.local && !!VOTING[game.key]?.includes(x.stage) && (x.stage !== 'check' || !!x.vt); let vs = { k: '', t: 0, n: 0 };
+  function vote15(now) {
+    const G = S.phase === 'play' && S.G, P = inVote(G) ? game.pending(G) : [], k = P.length ? G.stage : ''; if (k !== vs.k || P.length > vs.n) vs = { k, t: now, n: 0 }; vs.n = P.length; if (!k) return; vs.t = Math.max(vs.t, Math.min(now, Math.max(G.hold || 0, BG.holdT || 0))); if (now - vs.t < VS * 1000) return;
+    const st = G.stage; for (const id of P) { if (G.stage !== st || !game.pending(G).includes(id)) break; game.skip(G, id); } vs = { k: '', t: 0, n: 0 }; think = {}; changed();
   }
   function allReady() { if (S.nx?.a && !pend().length) { const { a, ids } = S.nx; S.nx = null; game.act(S.G, ids[0], a); S.mv = { n: Date.now() + Math.random(), i: -1, a: 'next' }; } return true; }
   /* 플레이 보조: 켠 사람에게만 추천을 함께 보냄. 같은 상태에서는 한 번만 셈 */
@@ -280,9 +289,10 @@ function playGame(game) {
     toParent({ sim: 'stage', turn: V.mine && !V.over, who: V.over ? '끝' : V.mine ? '할 일 있음' : '기다리는 중' });
     scoreBar(V); if (window.playSound) listen(S.host ? S.snd : S.room.snd, V);
     const sig = who + JSON.stringify(V); if (sig === last) return;
-    const api = { me: who, host: S.host, local: !!S.local, esc, send: a => send(a), pad, show, padInk: k => S.pads[k] || [], toast, redraw: () => { last = ''; draw(); }, mem: S.mem ||= {} };
+    const api = { me: who, host: S.host, local: !!S.local, esc, send: a => { sentT = Date.now(); send(a); }, pad, show, padInk: k => S.pads[k] || [], toast, redraw: () => { last = ''; draw(); }, mem: S.mem ||= {} };
     // patch: 화면을 새로 그리지 않고 바뀐 곳만 고칠 수 있으면 true. 글을 쓰던 칸이 그대로 남음
     if (last && app.dataset.k === who + '|' + (V.k ?? '') && game.patch?.(app, V, api)) { last = sig; return; }
+    if (typing() && last && Date.now() - sentT > 5000 && V.k !== undefined && app.dataset.k === who + '|' + V.k) { dirty = true; return; }
     if (composing && V.k !== undefined && app.dataset.k === who + '|' + V.k) { dirty = true; return; }
     const kept = {}, same = app.dataset.k === who + '|' + (V.k ?? ''); if (same) app.querySelectorAll('input[id],textarea[id]').forEach(i => kept[i.id] = i.value);
     app.classList.toggle('still', drawn === JSON.stringify(V)); drawn = JSON.stringify(V);   // 고르기만 한 때에는 나타나는 움직임을 되풀이하지 않음
@@ -293,7 +303,7 @@ function playGame(game) {
     for (const id in kept) { const i = document.getElementById(id); if (i && !i.value) i.value = kept[id]; }
     game.wire?.(app, V, api);
     if (V.nxAll) { const b = $(`#next, [data-a*='"do":"next"']`), [did, k, n] = V.nxAll; if (b) { b.disabled = did; b.textContent = `${did ? '눌렀어요' : b.textContent} (${k}/${n}명)`; b.insertAdjacentHTML('afterend', '<p class="mute" data-rest>모두 누르면 넘어가요.</p>'); } }
-    if (V.over && !game.noFin) { app.querySelectorAll('.g button,.g input,.g textarea').forEach(b => b.disabled = true); if (V.endV) { const h = app.querySelector('.tb-h'); if (h) h.innerHTML = '<h2>게임이 끝났어요</h2>'; } } HELP.show(app, V, game.key); FRAME(app, { key: game.key, n: V.ppl?.length || V.P?.length, mode: V.mode ?? V.pl }); app.scrollTop = top; if (same && foc && kept[foc] !== undefined) document.getElementById(foc)?.focus({ preventScroll: true });
+    if (V.over && !game.noFin) { app.querySelectorAll('.g button,.g input,.g textarea').forEach(b => b.disabled = true); if (V.endV) { const h = app.querySelector('.tb-h'); if (h) h.innerHTML = '<h2>게임이 끝났어요</h2>'; } } HELP.show(app, V, game.key); FRAME(app, { key: game.key, n: V.ppl?.length || V.P?.length, mode: V.mode ?? V.pl }); app.scrollTop = top; if (same && foc && kept[foc] !== undefined) setTimeout(() => { const i = document.getElementById(foc); if (i && !typing()) i.focus({ preventScroll: true }); }, 70);   // 바로 옮기면 자판이 앞에 쓰던 글자를 기억한 채 이어 써서, 잠깐 쉬었다가 새로 엶
     if ($('#again')) { $('#again').onclick = start; $('#lob').onclick = toLobby; }
     if ($('#skip')) $('#skip').onclick = async () => { const rest = resting(), rn = S.nx?.a ? JSON.stringify(S.nx.a) : '', P = pend().filter(id => id !== me.id && !isCom(id)); if (P.length && await BG.confirm('건너뛸까요?', `${names(P).join(', ')} 님의 차례를 넘겨요.`, '건너뛰기')) { if (rest !== resting() || rest && rn && S.nx?.a && rn !== JSON.stringify(S.nx.a)) return; P.forEach(id => { if (rest) resting() && ready(id); else if (game.pending(S.G).includes(id)) game.skip(S.G, id); }); changed(); } };
     const took = MOTION.after(app, { key: who, me: V.me ?? MI, game: game.key, ev, snd: (S.host ? S.snd : S.room.snd)?.s?.[0], turn: V.t, to: V.to, own: V.own });
@@ -305,13 +315,14 @@ function playGame(game) {
   }
   const overHtml = () => S.host ? `<button class="btn go wide" id="again">한 판 더</button><button class="btn sub wide" id="lob">${S.local || S.vs ? '설정으로' : '대기실로 (순서·설정 바꾸기)'}</button>` : '<p class="mute">방장이 다음 판을 시작하면 자동으로 넘어가요.</p>';
   function clock() {                              // 시간 표시: 화면 안의 [data-clock]
-    const e = $('[data-clock]'); if (e) { const s = until ? Math.ceil(Math.max(0, until - Date.now()) / 1000) : null; e.textContent = s == null ? '' : s; e.classList.toggle('hot', s != null && s <= 5); } const q = $('[data-rest]'); if (q && !S?.setup) { const k = app.dataset.k; if (clock.k !== k) { clock.k = k; clock.t = Date.now(); } const n = Math.max(0, REST - Math.floor((Date.now() - clock.t) / 1000)); q.textContent = `모두 누르면 넘어가요. ${Math.min(30, n)}초 뒤에는 저절로 넘어가요.`; }
+    const e = $('[data-clock]'); if (e) { const s = until ? Math.ceil(Math.max(0, until - Date.now()) / 1000) : null; e.textContent = s == null ? '' : s; e.classList.toggle('hot', s != null && s <= 5); } const q = $('[data-rest]'); if (q && !S?.setup) { const k = app.dataset.k; if (clock.k !== k) { clock.k = k; clock.t = Date.now(); } if (BG.holdT > clock.t) clock.t = Math.min(Date.now(), BG.holdT); const n = Math.max(0, REST - Math.floor((Date.now() - clock.t) / 1000)); q.textContent = `모두 누르면 넘어가요. ${Math.min(REST, n)}초 뒤에는 저절로 넘어가요.`; }
+    { const V = S && !S.setup && S.phase !== 'lobby' && (S.host ? S.phase === 'play' && S.G : S.V), on = V && inVote(V); let b = document.getElementById('vt15'); if (!on) { if (b) b.hidden = true; clock.v = ''; return; } if (!b) { b = document.createElement('div'); b.id = 'vt15'; b.setAttribute('role', 'timer'); document.body.append(b); } b.hidden = false; const n = clock.vn || 0, w = S.host ? game.pending(S.G).length : V.wait?.length || 0; if (clock.v !== V.stage || w > n) { clock.v = V.stage; clock.vt = Date.now(); } clock.vn = w; if (BG.holdT > clock.vt) clock.vt = Math.min(Date.now(), BG.holdT); const s = S.host ? VS - (Date.now() - vs.t) / 1000 : VS - (Date.now() - clock.vt) / 1000, q = Math.max(0, Math.min(VS, Math.ceil(s))); b.innerHTML = `투표 <b>${q}</b>초`; b.classList.toggle('hot', q <= 5); }
   }
   let lt = Date.now();
   setInterval(() => {
     const now = Date.now(), dt = now - lt; lt = now;
     if (paused && until) { until += dt; if (S?.host && S.G?.until) S.G.until += dt; }
-    if (paused) { rs.t += dt; clock.t = (clock.t || now) + dt; } if (S?.host && !S.setup && !busy && !document.getElementById('how')) rest30(now); if (!S || S.setup) return; if (S.local) return clock(); clock();
+    if (paused) { rs.t += dt; vs.t += dt; clock.vt = (clock.vt || now) + dt; clock.t = (clock.t || now) + dt; } if (S?.host && !S.setup && !busy && !document.getElementById('how')) { rest30(now); if (!paused) vote15(now); } if (!S || S.setup) { const b = document.getElementById('vt15'); if (b) b.hidden = true; return; } if (S.local) return clock(); clock();
     const V = S.host ? (S.phase === 'play' ? 1 : 0) : S.V;
     if (V && until && now >= until && !expired && !paused) { expired = true; const x = S.host ? viewOf(me.id) : S.V; if (x) game.expire?.(x, { send, padInk: k => S.pads[k] || [], me: me.id }); }
     if (S.host && S.phase === 'play' && S.G.until && !paused && now >= S.G.until + 2500) { S.G.until = 0; expired = false; game.timeout?.(S.G); changed(); }
@@ -320,7 +331,8 @@ function playGame(game) {
 
   /* 한글을 쓰는 도중에는 화면을 다시 그리지 않음 */
   app.addEventListener('compositionstart', () => composing = true);
-  app.addEventListener('compositionend', () => { composing = false; setTimeout(() => { if (dirty && !composing && !busy) { dirty = false; draw(); } }, 400); });
+  app.addEventListener('compositionend', () => { composing = false; setTimeout(() => { if (dirty && !composing && !busy && !typing()) { dirty = false; draw(); } }, 400); });
+  app.addEventListener('focusout', () => setTimeout(() => { if (dirty && !composing && !busy && !typing()) { dirty = false; draw(); } }, 600));
 
   /* ---------- 화면 나누기 연습 ---------- */
   function split() {

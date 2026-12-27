@@ -120,7 +120,7 @@ function act(id, a) {                           // 답, 투표 요청, 투표를
 }
 function countVotes(force) {
   const t = S.room.turn; if (!force && !voters(t).every(p => t.voted.includes(p.id))) return;
-  const a = Object.values(S.ballots); t.yes = a.filter(Boolean).length; t.no = a.length - t.yes; endAct(t.yes * 2 > Math.max(a.length, voters(t).length) ? 'vote' : 'no');   // 절반을 넘어야 인정, 동점은 인정 안 함
+  const a = Object.values(S.ballots); t.yes = a.filter(Boolean).length; t.no = a.length - t.yes; endAct(t.yes * 2 > a.length ? 'vote' : 'no');   // 고른 사람의 절반을 넘어야 인정. 고르지 않은 사람은 기권
 }
 function endAct(st) {
   const r = S.room, t = r.turn; t.stage = 'result'; t.st = st; r.results[t.id] = { st, guess: t.guess, who: t.who };
@@ -132,11 +132,15 @@ function allNext(force) {
   const r = S.room, t = r.turn, L = t ? t.nx : r.nx; if (t ? t.stage !== 'result' : !r.over) return; if (!force && !here().every(id => L.includes(id))) return;
   if (t) { r.turn = null; openNext(); } else startRound();
 }
-/* 30초 동안 다 누르지 않으면 저절로 넘어감 */
+/* 15초 동안 다 누르지 않으면 저절로 넘어감 */
+let voteK = '', voteT = 0;
+setInterval(() => {                             // 투표하고 15초가 지나면 남은 사람은 기권
+  const r = S?.room, t = r?.turn, k = r?.phase === 'play' && t?.stage === 'vote' && S.practice !== 'all' ? t.key : ''; if (k !== voteK) { voteK = k; voteT = Date.now(); } if (!k) return; const left = Math.max(0, 15 - Math.floor((Date.now() - voteT) / 1000)), q = document.querySelector('[data-vt]'); if (q) q.textContent = `${left}초 안에 고르지 않으면 기권이에요.`; if (S.host && !left) { voteK = '-'; countVotes(true); changed(); }
+}, 400);
 let restK = '', restT = 0;
 setInterval(() => {
   const r = S?.room, t = r?.turn, q = document.querySelector('[data-rest]'), k = r?.phase === 'play' && (t ? t.stage === 'result' && t.key : r.over && 'r' + r.round) || ''; if (k !== restK) { restK = k; restT = Date.now(); } if (!k || S.practice) return;
-  const left = Math.max(0, 30 - Math.floor((Date.now() - restT) / 1000)); if (q) q.textContent = `모두 누르면 넘어가요. ${left}초 뒤에는 저절로 넘어가요.`; if (S.host && !left) { restT = Date.now(); allNext(true); changed(); }
+  const left = Math.max(0, 15 - Math.floor((Date.now() - restT) / 1000)); if (q) q.textContent = `모두 누르면 넘어가요. ${left}초 뒤에는 저절로 넘어가요.`; if (S.host && !left) { restT = Date.now(); allNext(true); changed(); }
 }, 500);
 const nextTurn = () => { S.room.turn = null; openNext(); changed(); };
 const r_over = () => S.room.over && S.room.nx.length;
@@ -559,7 +563,7 @@ function turnScreen() {
     : `${h(`${who} 님이<br>맞히고 있어요`)}<p>그림을 함께 봐요. 답은 말하지 마세요.</p>`;
   else if (t.stage === 'ask') ui = h('오답이에요', 'coral') + pair + (mineTurn ? `<p style="font-size:19px"><b>정답 인정 여부를 투표에 부치겠습니까?</b></p><div class="row"><button class="btn" id="yes" ${wait ? 'disabled' : ''}>예</button><button class="btn sub" id="no" ${wait ? 'disabled' : ''}>아니요</button></div>` : `<p>${who} 님이 투표에 부칠지 정하고 있어요.</p>`);
   else if (t.stage === 'vote') ui = h('정답으로 인정할까요?') + pair + (asker && !wait ? `<p><b>${esc(all || S.practice || r.mix ? asker.name : guesser(r.order, me.id).name)}</b> 님이 골라 주세요.</p><div class="row"><button class="btn" id="y">인정하기</button><button class="btn go" id="n">오답</button></div>`
-    : `<p style="font-size:18px">${V.some(p => p.id === me.id) ? '투표했어요.' : '다른 사람들이 투표하고 있어요.'} (${t.voted.length}/${V.length}명)</p>`) + '<p class="mute">모두 투표하면 결과가 나와요. 누가 무엇을 골랐는지는 나오지 않아요.</p>';
+    : `<p style="font-size:18px">${V.some(p => p.id === me.id) ? '투표했어요.' : '다른 사람들이 투표하고 있어요.'} (${t.voted.length}/${V.length}명)</p>`) + '<p class="mute" data-vt>15초 안에 고르지 않으면 기권이에요.</p><p class="mute">모두 투표하면 결과가 나와요. 누가 무엇을 골랐는지는 나오지 않아요.</p>';
   else ui = h({ ok: '정답! +1점', vote: '인정! +1점', no: t.yes == null ? '아쉬워요' : '인정되지 않았어요' }[t.st], good ? 'blue' : 'coral') + pair + (t.yes == null ? '' : `<p style="font-size:19px">인정 <b>${t.yes}표</b>, 오답 <b>${t.no}표</b></p>`)
     + nextBtn('vn', queue().length ? `다음 차례: ${esc(guesser(r.order, queue()[0]).name)} 님` : '결과 보기', t.nx);
   app.innerHTML = `<div class="box vote"><div class="pic">${bookHtml(`<canvas role="img" aria-label="${esc(t.owner)} 님 스케치북의 그림"></canvas>`)}</div><div class="vq">${chips}${ui}

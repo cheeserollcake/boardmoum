@@ -26,7 +26,7 @@ document.body.classList.add('b-saboteur');
 const susKey = V => [V.gid, V.rd, V.me].join(), susOf = V => { try { return JSON.parse(sessionStorage.getItem('bg.sus') || '{}')[susKey(V)] || []; } catch { return []; } }, susSet = (V, L) => BG.keep('bg.sus', { [susKey(V)]: L });
 kit({
   lib: { spots, turn, cover, reach, key, DX, DY },
-  key: 'saboteur', title: '사보타지', min: 3, max: 10,
+  key: 'saboteur', ring: true, title: '사보타지', min: 3, max: 10,
   rules: ['모두 몰래 광부 또는 사보타지(방해꾼)가 돼요.', '왼쪽 출발점에서 오른쪽 끝 세 장 중 하나에 숨은 금까지 굴을 이어요. 나머지 두 장은 돌이에요.', '차례가 되면 카드 한 장을 써요: 길 놓기, 도구 망가뜨리기, 도구 고치기, 굴 무너뜨리기, 지도 보기. 쓸 것이 없으면 한 장을 버려요.', '길 카드는 출발점에서 이어져야 하고, 옆 카드와 길 모양이 맞아야 해요. 거꾸로 돌려도 돼요.', '길은 처음 깔린 가로 9칸, 세로 5칸 안에 놓아요. 설정에서 바깥까지 놓는 공식 규칙으로 바꿀 수 있어요.', '의심스러운 사람의 자리를 누르면 반짝이는 테두리가 생겨요. 나만 보이는 표시예요.', '도구가 하나라도 망가지면 길을 놓을 수 없어요. 같은 그림의 고치기 카드로 고쳐요.', '금에 닿으면 광부들이 금덩이를 나눠 가져요. 모두 카드가 떨어질 때까지 못 닿으면 사보타지가 금덩이를 받아요.', '정한 라운드 뒤에 금덩이가 가장 많은 사람이 이겨요.'],
   options: [{ key: 'rounds', label: '라운드', values: [[1, '1번'], [2, '2번'], [3, '3번']], def: 3 }, { key: 'wide', label: '길을 놓는 곳', values: [[0, '정해진 구역 안'], [1, '바깥까지 (공식 규칙)']], def: 0 }],
   setup(G) { G.gid = K.R(1e9); G.D.forEach(d => d.pts = 0); deal(G); }, next(G) { if (G.rd >= G.cfg.rounds) return K.finish(G, G.D.map(d => d.pts), { unit: '개' }); G.rd++; deal(G); },

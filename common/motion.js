@@ -15,7 +15,9 @@ const MOTION = (() => {
   let old = null; const all = (r, q) => [...r.querySelectorAll(q)], box = e => e.getBoundingClientRect(), seen = b => b.width > 2 && b.height > 2;
   const sig = e => e.dataset.k ? 'k|' + e.dataset.k : (e.classList[0] || e.tagName) + '|' + e.innerHTML.replace(/ (class|style|data-[a-z]+|aria-[a-z]+|role|disabled)="[^"]*"/g, '');
   const zone = (e, me) => { const s = e.closest('[data-p]'); if (e.closest('[data-dice]')) return 'dice'; if (e.closest('.tb-a,.ll-me>.ll-hand,.sp-act')) return 'hand'; if (s) return +s.dataset.p === me ? 'me' : 'p' + s.dataset.p; return e.closest('.tb-m,.ll-me') ? 'me' : 'c'; }, mineZ = z => z === 'me' || z === 'hand';
-  const snapP = (r, me) => all(r, PC).filter(e => !e.parentElement.closest(PC)).map(e => ({ e, b: box(e), s: sig(e), z: zone(e, me) })).filter(x => seen(x.b));
+  /* 옆으로 돌아앉은 자리의 카드는 네모의 가로세로가 바뀌어 보이므로, 돌리기 전의 크기와 돌아간 각도로 바꿔 둠 */
+  const ang = e => e.closest?.('.q90') ? 90 : e.closest?.('.q270') ? -90 : 0, qbox = e => { const b = box(e), r = ang(e); if (!r) return b; const w = b.height, h = b.width; return { left: b.left + (b.width - w) / 2, top: b.top + (b.height - h) / 2, width: w, height: h, right: b.right, bottom: b.bottom, r }; };
+  const snapP = (r, me) => all(r, PC).filter(e => !e.parentElement.closest(PC)).map(e => { const b = qbox(e); return { e, b, s: sig(e), z: zone(e, me), k: e.offsetWidth ? b.width / e.offsetWidth : 0 }; }).filter(x => seen(x.b));
   function before(root, me) {
     if (RM || !root || window.FRM) return; const w = {}, f = {}, t = {}, d = {};
     all(root, '[data-w]').forEach(e => w[e.dataset.w] = { at: e.dataset.at, b: box(e) }); all(root, '[data-fl]').forEach(e => f[e.dataset.fl] = { b: box(e), e }); all(root, '[data-turn]').forEach((e, i) => t[i] = e.dataset.turn); all(root, '[data-dice]').forEach((e, i) => d[i] = e.dataset.dice);
@@ -27,11 +29,11 @@ const MOTION = (() => {
   const gone = (e, an) => { an.onfinish = an.oncancel = () => e.remove(); };
   /* 조각 하나 옮기기. src: 보일 모습, a·b: 떠나고 닿는 네모, to: 도착해서 보일 진짜 조각 */
   function fly(L, src, a, b, to, delay, dur, o = {}) {
-    const g = src.cloneNode(true), cs = src.isConnected ? getComputedStyle(src) : null, w = b.width / L.k, h = b.height / L.k; ['data-a', 'data-s', 'data-t', 'id'].forEach(k => g.removeAttribute(k)); g.classList.remove('on', 'new', 'fresh', 'hot', 'dim');
-    g.style.cssText += `;--w:${w}px;width:${w}px;height:${h}px;margin:0;position:static;opacity:1;animation:none;transform:none;outline:0;transition:none;left:auto;top:auto`; if (cs) { g.style.color = cs.color; g.style.fontSize = cs.fontSize; for (const v of ['--c', '--n']) { const q = cs.getPropertyValue(v); if (q) g.style.setProperty(v, q); } }
-    const d = put(L, g, w, h), [x0, y0] = L.at(a.left + a.width / 2, a.top + a.height / 2), [x1, y1] = L.at(b.left + w * L.k / 2, b.top + h * L.k / 2), s = Math.max(.25, Math.min(3, a.width / b.width)), t = (x, y, k, r = 0, f = 0) => `translate(${x - w / 2}px,${y - h / 2}px) rotate(${r}deg) scale(${k}) rotateY(${f}deg)`, tilt = Math.max(-14, Math.min(14, (x1 - x0) / 22));
+    const g = src.cloneNode(true), cs = src.isConnected ? getComputedStyle(src) : null, w = b.width / L.k, h = b.height / L.k, E = o.end || 1, zz = o.k ? o.k / L.k : 1; ['data-a', 'data-s', 'data-t', 'id'].forEach(k => g.removeAttribute(k)); g.classList.remove('on', 'new', 'fresh', 'hot', 'dim');
+    g.style.cssText += `;--w:${w / zz}px;width:${w / zz}px;height:${h / zz}px;${zz !== 1 ? `zoom:${zz};` : ''}margin:0;position:static;opacity:1;animation:none;transform:none;outline:0;transition:none;left:auto;top:auto`; if (cs) { g.style.color = cs.color; g.style.fontSize = cs.fontSize; for (const v of ['--c', '--n']) { const q = cs.getPropertyValue(v); if (q) g.style.setProperty(v, q); } }
+    const d = put(L, g, w, h), [x0, y0] = L.at(a.left + a.width / 2, a.top + a.height / 2), [x1, y1] = L.at(b.left + w * L.k / 2, b.top + h * L.k / 2), s = Math.max(.25, Math.min(3, a.width / b.width)), ra = a.r || 0, rb = b.r || 0, t = (x, y, k, r = 0, f = 0) => `translate(${x - w / 2}px,${y - h / 2}px) rotate(${r}deg) scale(${k}) rotateY(${f}deg)`, tilt = Math.max(-14, Math.min(14, (x1 - x0) / 22));
     if (to) { to.style.opacity = 0; setTimeout(() => { to.style.opacity = ''; }, delay + dur); }
-    gone(d, d.animate([{ transform: t(x0, y0, s, 0, o.flip ? 180 : 0) }, { transform: t((x0 + x1) / 2, (y0 + y1) / 2 - 16, Math.max(s, 1) * 1.1, tilt, o.flip ? 70 : 0), offset: .52, easing: 'ease-in-out' }, { transform: t(x1, y1, 1.05, tilt / 3), offset: .92, easing: 'ease-out' }, { transform: t(x1, y1, 1) }], { duration: dur, delay, fill: 'both', easing: 'ease-in' })); if (o.fade) d.animate([{ opacity: 1 }, { opacity: 1, offset: .75 }, { opacity: 0 }], { duration: dur, delay, fill: 'both' });
+    gone(d, d.animate([{ transform: t(x0, y0, s, ra, o.flip ? 180 : 0) }, { transform: t((x0 + x1) / 2, (y0 + y1) / 2 - 16, Math.max(s, 1) * 1.1, (ra + rb) / 2 + tilt, o.flip ? 70 : 0), offset: .52, easing: 'ease-in-out' }, { transform: t(x1, y1, 1.05 * E, rb + tilt / 3), offset: .92, easing: 'ease-out' }, { transform: t(x1, y1, E, rb) }], { duration: dur, delay, fill: 'both', easing: 'ease-in' })); if (o.fade) d.animate([{ opacity: 1 }, { opacity: 1, offset: .75 }, { opacity: 0 }], { duration: dur, delay, fill: 'both' });
   }
   /* 말 걷기: 거쳐 가는 칸마다 폴짝 */
   function walk(root, e, was, delay) {
@@ -89,7 +91,7 @@ const MOTION = (() => {
       }
       if (ev && calmG !== 2) {
         const got = o.to != null, spot = i => { const e = seat(i)?.querySelector('[data-won]'); return e && seen(box(e)) ? pt(mid(e)) : pt(home(i)); };
-        R.forEach(x => { if (x.z === 'dice') return; const w = x.e.dataset.own !== undefined ? +x.e.dataset.own : o.own?.[x.e.getAttribute('aria-label')] ?? (got && (x.z === 'c' || x.z !== 'hand') ? o.to : -1); if (w < 0 || x.z === 'p' + w) return; J.push({ src: x.e, a: x.b, b: { ...spot(w), width: x.b.width * .5, height: x.b.height * .5 }, own: w, fade: 1 }); });
+        R.forEach(x => { if (x.z === 'dice') return; const w = x.e.dataset.own !== undefined ? +x.e.dataset.own : o.own?.[x.e.getAttribute('aria-label')] ?? (got && (x.z === 'c' || x.z !== 'hand') ? o.to : -1); if (w < 0 || x.z === 'p' + w) return; const q = spot(w); J.push({ src: x.e, a: x.b, b: { left: q.left + 18 - x.b.width / 2, top: q.top + 25 - x.b.height / 2, width: x.b.width, height: x.b.height, r: seat(w) ? ang(seat(w).querySelector('*') || seat(w)) : 0 }, own: w, fade: 1, end: .5, k: x.k }); });
       }
       const G = window.MOVES?.[o.game]; if (ev && G) try { G(root, O, ev, J, { box, home, pt }); } catch (e) { console.error('motion', e); }
       const step = J.length > 8 ? 34 : 60; J.slice(0, 18).forEach((j, k) => { const d = Math.hypot(j.a.left - j.b.left, j.a.top - j.b.top); if (d < 10) return; const dur = (430 + Math.min(330, d * .4)) * fast, dl = t + k * step * fast; fly(L, j.src, j.a, j.b, j.to, dl, dur, j); t2 = Math.max(t2, dl + dur); });

@@ -25,7 +25,7 @@ const pback = `<span class="pr-c"><svg viewBox="0 0 100 146"><rect x="2" y="2" w
 document.body.classList.add('b-parade');
 kit({
   lib: { taken, col, num },
-  key: 'parade', title: '퍼레이드', min: 2, max: 6,
+  key: 'parade', ring: true, title: '퍼레이드', min: 2, max: 6,
   rules: ['6가지 색, 0부터 10까지의 카드예요. 숫자는 벌점이에요.', '차례가 되면 손에서 한 장을 행렬 맨 뒤에 붙여요.', '낸 카드의 숫자만큼, 그 바로 앞의 카드들은 안전해요. (3을 내면 바로 앞 3장은 안전)', '안전하지 않은 카드 중에서 색이 같거나, 숫자가 낸 카드와 같거나 작은 카드는 모두 내가 가져와요.', '누군가 6가지 색을 모두 모으거나 카드 더미가 떨어지면, 모두 한 번씩 더 내고 끝나요. 그다음 남은 4장 중 2장을 골라 내 벌점에 더해요.', '색마다 가장 많이 가진 사람은 그 색 카드를 한 장에 1점으로만 계산해요. (둘이 할 때는 2장 이상 더 많아야 해요.) 벌점이 가장 적은 사람이 이겨요.'],
   setup(G) { G.deck = shuffle(K.range(0, 65)); G.D.forEach(d => { d.h = sort(G.deck.splice(0, 5)); d.got = []; }); G.L = G.deck.splice(0, 6); G.last = -1; G.stage = 'play'; },
   todo: G => G.stage === 'pick' ? G.D.flatMap((d, i) => d.h.length > 2 ? [i] : []) : [G.t],

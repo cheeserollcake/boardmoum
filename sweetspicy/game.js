@@ -14,7 +14,7 @@ const settle = G => { resolved(G); go(G, (G.top.i + 1) % G.N); };
 const CUP = '<svg class="ss-cu" viewBox="0 0 40 40" role="img" aria-label="트로피"><path d="M11 5h18v12q0 9-9 9t-9-9z" fill="#f2c12e"/><path d="M11 8H4q0 10 8 11M29 8h7q0 10-8 11" stroke="#f2c12e" stroke-width="3" fill="none"/><path d="M18 25h4v6h-4zM12 31h16v5H12z" fill="#b8860b"/></svg>';
 kit({
   lib: { sp, num, okS, okN, canSay },
-  key: 'sweetspicy', ownEnd: true, title: '스위트 앤 스파이시', min: 2, max: 6, logs: 3,
+  key: 'sweetspicy', ring: true, ownEnd: true, title: '스위트 앤 스파이시', min: 2, max: 6, logs: 3,
   rules: ['고추·후추·레몬 카드가 1부터 10까지 있어요. 각자 5장과 완전무적 카드 1장을 받아요.', '차례가 되면 카드 1장을 덮어서 내며 향신료와 숫자를 불러요. 앞사람과 같은 향신료이면서 더 큰 숫자여야 해요. 진짜가 아니어도 돼요!', '새로 시작할 때는 아무 향신료나 1~3으로, 10 다음에는 같은 향신료의 1~3으로 불러요. 내기 싫으면 카드 1장을 받고 넘겨요.', '누구나 도전할 수 있어요. "숫자가 아니야!" 또는 "향신료가 아니야!" 중 하나를 골라 외쳐요. 가장 먼저 외친 사람만 도전해요.', '카드를 뒤집어 도전한 것이 거짓이면 도전한 사람이, 참이면 낸 사람이 이겨요. 이긴 사람은 쌓인 카드를 모두 점수로 가져가고, 진 사람은 2장을 받고 새로 시작해요.', '반쪽 만능 카드: 숫자 만능은 숫자는 무엇이든 맞지만 향신료가 없고, 향신료 만능은 향신료는 무엇이든 맞지만 숫자가 없어요. 완전무적 카드는 언제나 참이에요!', '손을 모두 비우면 트로피를 받고 5장을 새로 받아요. 트로피 3개가 모두 나가거나, 한 사람이 2개를 모으거나, 종료 카드가 나오면 끝나요.', '딴 카드 1장은 1점, 트로피는 10점, 손에 남은 카드는 1장에 -1점이에요.'],
   setup(G) { const d = shuffle(K.range(0, 99)); G.D.forEach((p, i) => { p.h = [...d.splice(0, 5), 100 + i]; p.won = 0; p.cup = 0; srt(p); }); G.deck = d; G.deck.splice(Math.max(4, Math.floor(d.length * .22)), 0, 'end'); G.cups = 3; G.pile = 0; G.top = null; G.end = ''; go(G, K.R(G.N)); },
   next(G) { G.top = null; G.pile = 0; G.open = null; go(G, G.lose); },

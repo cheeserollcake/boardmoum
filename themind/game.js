@@ -13,7 +13,7 @@ const STAR = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1l5 14 14
 const mc = (n, in_) => { const x = n ? `<i>${n}</i><i>${n}</i><b>${n}</b>` : '<b>◎</b>'; return in_ ? x : `<span class="tm-c ${n ? '' : 'back'}" ${n ? `role="img" aria-label="${n}"` : ''}>${x}</span>`; };
 document.body.classList.add('b-themind');
 kit({
-  key: 'themind', title: '더마인드', min: 2, max: 6, noLocal: true, quiet: true,
+  key: 'themind', ring: true, title: '더마인드', min: 2, max: 6, noLocal: true, quiet: true,
   rules: ['1부터 100까지의 카드를 모두 함께 작은 숫자부터 순서대로 내는 협력 게임이에요.', '1단계에는 1장씩, 2단계에는 2장씩 카드를 받아요.', '차례가 없어요. 지금이다 싶을 때 내 카드 중 가장 작은 카드를 내요. 말이나 신호로 숫자를 알려 주면 안 돼요!', '더 작은 카드를 가진 사람이 있었다면 생명이 하나 줄고, 그 작은 카드들은 버려져요.', "모두가 '표창 쓰기'를 누르면 각자 가장 작은 카드를 한 장씩 보여 주고 버려요.", '2·5·8단계를 깨면 표창, 3·6·9단계를 깨면 생명을 얻어요. 생명이 모두 없어지면 끝나요.'],
   options: [{ key: 'last', label: '마지막 단계', values: [[0, '기본'], [5, '5단계'], [8, '8단계']], def: 0 }],
   setup(G) { G.max = G.cfg.last || { 2: 12, 3: 10 }[G.N] || 8; G.life = Math.max(2, G.N); G.star = 1; deal(G); },

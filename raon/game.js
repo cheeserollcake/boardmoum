@@ -94,7 +94,7 @@ kit({
   options: [{ key: 'mode', label: '놀이 방법', values: [['mix', '재결합'], ['cross', '가로세로'], ['cho', '초성'], ['high', '높은 수'], ['free', '자유']], def: 'mix' }, { key: 'sec', label: '제한 시간', values: [[60, '1분'], [120, '2분'], [180, '3분']], def: 180 }, { key: 'rounds', label: '라운드', values: [[1, '1번'], [2, '2번'], [3, '3번']], def: 2, when: c => M(c) === 'cross' }, { key: 'set', label: '라운드', values: [[2, '2번'], [3, '3번'], [5, '5번']], def: 5, when: c => M(c) === 'cho' }, { key: 'goal', label: '이기는 점수', values: [[15, '15점'], [25, '25점'], [40, '40점']], def: 25, when: c => M(c) === 'high' }],
   setup(G) { G.D.forEach(d => d.pts = 0); round(G); }, next(G) { if (goalOf(G)) return K.finish(G, G.D.map(d => d.pts)); G.rd++; round(G); },
   todo: G => ['topic', 'turn', 'word'].includes(G.stage) ? [G.t] : G.stage === 'vote' ? G.D.flatMap((d, i) => i === G.t || i in G.v ? [] : [i]) : G.stage === 'judge' ? G.D.flatMap((d, i) => d.bad ? [] : [i]) : G.D.flatMap((d, i) => d.fin ? [] : [i]),
-  moves: (G, i) => ({ topic: () => G.tp.map(c => ({ do: 'topic', c })), turn: () => [{ do: 'draw', v: K.R(2) }], word: () => [{ do: 'no' }], vote: () => [{ do: 'v', y: true }], judge: () => [{ do: 'judge', bad: [] }] }[G.stage] || (() => [{ do: 'fin' }]))(),
+  moves: (G, i) => ({ topic: () => G.tp.map(c => ({ do: 'topic', c })), turn: () => [{ do: 'draw', v: K.R(2) }], word: () => [{ do: 'no' }], vote: () => [{ do: 'v', y: null }], judge: () => [{ do: 'judge', bad: [] }] }[G.stage] || (() => [{ do: 'fin' }]))(),
   timeout(G) { if (G.stage === 'free') freeEnd(G); else if (G.stage === 'make' || G.stage === 'cho') judge(G); else if (G.stage === 'turn') draw(G, G.t, K.R(2)); else if (G.stage === 'call') nextBid(G); else if (G.stage === 'word') fail(G); else return; G.n++; },
   act(G, i, a) {
     const d = G.D[i], nm = K.nm(G, i), st = G.stage;
@@ -119,7 +119,7 @@ kit({
     }
     if (st === 'call') { const b = G.bids.at(-1)?.n || 1; if (a.do !== 'bid' || !(a.n > b && a.n <= 24)) return `${b}보다 큰 수를 외쳐요.`; G.bids.push({ i, n: a.n }); G.D.forEach(x => x.fin = false); K.say(G, `${nm} 님: "${a.n}!"`); return true; }
     if (st === 'word') { if (a.do === 'no') { fail(G); return true; } const B = str(a.B), w = String(a.w || ''), n = G.bids.at(-1).n; if (a.do !== 'add') return false; if (B.length < n) return `타일을 ${n}개 써야 해요.`; if (!take(G.J, B) || !read(B).includes(w)) return '글자가 완성되지 않았어요.'; G.try = { W: [{ w, B }], from: [], n: B.length }; G.v = {}; G.until = 0; G.stage = 'vote'; return true; }
-    if (st !== 'vote' || a.do !== 'v') return false; G.v[i] = !!a.y; const L = Object.values(G.v), me = G.D[G.t], q = G.try, no = L.filter(x => !x).length * 2 > L.length; if (L.length < G.N - 1) return true;
+    if (st !== 'vote' || a.do !== 'v') return false; G.v[i] = a.y === null ? null : !!a.y; const all = Object.keys(G.v).length, L = Object.values(G.v).filter(x => x !== null), me = G.D[G.t], q = G.try, no = L.filter(x => !x).length * 2 > L.length; if (all < G.N - 1) return true;
     if (M(G.cfg) === 'high') { if (no) { fail(G); return true; } me.got = q.n; me.pts += q.n; G.res = { i: G.t, w: q.W[0].w, n: q.n }; G.stage = 'end'; return true; }
     if (no) { K.say(G, `${K.nm(G, G.t)} 님의 낱말은 인정되지 않아 타일을 되돌렸어요.`); G.fresh = []; pass(G); return true; }
     G.C = [...G.C.filter((_, k) => !q.P.includes(k)), ...q.W]; G.fresh = q.W.map(o => o.w); me.J = q.J; me.reg = true; G.idle = 0; K.say(G, `${K.nm(G, G.t)} 님: ${q.from.length ? q.from.join(', ') + ' → ' : ''}${q.W.map(o => o.w).join(', ')}`);

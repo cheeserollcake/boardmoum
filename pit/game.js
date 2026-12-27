@@ -10,7 +10,7 @@ const card = j => `<span class="pt-c" style="--c:${PC[C[j][1]]}"><b>${C[j][2]}</
 const BELL = '<svg viewBox="0 0 160 110" aria-hidden="true"><ellipse cx="80" cy="98" rx="70" ry="11" fill="#5a3616"/><ellipse cx="80" cy="93" rx="66" ry="10" fill="#8a5a2a"/><path d="M22 90Q24 30 80 28Q136 30 138 90Q80 102 22 90Z" fill="#f4c33a"/><path d="M36 82Q42 42 70 38" stroke="#fff3c0" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M22 90Q80 104 138 90" stroke="#b98413" stroke-width="5" fill="none"/><rect x="73" y="14" width="14" height="16" fill="#b98413"/><circle cx="80" cy="13" r="10" fill="#d8412f"/></svg>';
 document.body.classList.add('b-pit');
 kit({
-  key: 'pit', title: '핏', min: 3, max: 8, noLocal: true, quiet: true,
+  key: 'pit', ring: true, title: '핏', min: 3, max: 8, noLocal: true, quiet: true,
   rules: ['사람 수만큼 곡식과 물건 종류가 있고, 종류마다 카드가 9장이에요. 모두 9장씩 받아요.', '차례가 없어요! 필요 없는 같은 카드 1~4장을 골라 "두 장! 두 장!" 하고 외쳐요. 무슨 카드인지는 말하지 않아요.', '같은 장수를 외친 사람을 찾으면 서로 바꿔요.', '한 종류 9장을 모두 모으면 바로 종을 쳐요. 그 종류의 점수를 얻어요.', '정한 점수를 먼저 모은 사람이 이겨요.'],
   options: [{ key: 'goal', label: '목표 점수', values: [[100, '100점'], [200, '200점'], [300, '300점']], def: 200 }],
   setup(G) { G.D.forEach(d => d.pts = 0); deal(G); }, next(G) { if (G.D.some(d => d.pts >= G.cfg.goal)) return K.finish(G, G.D.map(d => d.pts)); G.rd++; deal(G); },

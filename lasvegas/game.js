@@ -12,7 +12,7 @@ const die = (v, c) => `<span class="ld" style="--c:${K.col[c]}" ${v ? `role="img
 const bill = (v, off, w) => `<span class="lv-m ${off ? 'off' : ''}" ${w === undefined ? '' : `data-own="${w}"`}>${v}만</span>`;
 document.body.classList.add('b-lasvegas');
 kit({
-  key: 'lasvegas', title: '라스베가스', min: 2, max: 5, open: true,
+  key: 'lasvegas', ring: true, title: '라스베가스', min: 2, max: 5, open: true,
   rules: ['카지노 6곳에 상금이 놓여요. 모두 주사위 8개씩 가지고 시작해요.', '차례가 되면 남은 주사위를 모두 굴려요. 나온 눈 하나를 골라, 그 눈의 주사위를 전부 같은 번호 카지노에 놓아요.', '모두 주사위를 다 놓으면 카지노마다 주사위가 많은 사람부터 큰 상금을 가져가요.', '주사위 개수가 같은 사람들은 서로 무효! 아무것도 못 받아요.', '4라운드 동안 상금을 가장 많이 모은 사람이 이겨요.'],
   options: [{ key: 'rounds', label: '라운드', values: [[2, '2번'], [3, '3번'], [4, '4번']], def: 4 }],
   setup(G) { G.bank = money(); G.D.forEach(d => d.won = 0); round(G); },

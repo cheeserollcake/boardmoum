@@ -14,7 +14,7 @@ const ICON = { u1: up(1), u2: up(2), u3: up(3), bot: '<svg viewBox="0 0 40 40" a
 document.body.classList.add('b-tikitopple');
 kit({
   lib: { val, CARD },
-  key: 'tikitopple', title: '티키토플', min: 2, max: 4,
+  key: 'tikitopple', ring: true, title: '티키토플', min: 2, max: 4,
   rules: ['티키 9개가 한 줄로 쌓여 있어요. 모두 비밀 목표 티키 3개를 받아요.', '차례가 되면 카드 한 장을 써서 티키를 움직여요. 위로 1·2·3칸, 맨 아래로 보내기, 맨 아래 티키 없애기가 있어요.', '첫 차례에는 티키를 없앨 수 없어요.', '티키가 3개만 남거나 모두 카드를 다 쓰면 라운드가 끝나요.', '첫째 목표가 맨 위에 있으면 9점, 둘째 목표가 위에서 두 번째 안이면 5점, 셋째 목표가 세 번째 안이면 2점이에요.', '사람 수만큼 라운드를 해서 점수가 가장 높은 사람이 이겨요.'],
   setup(G) { G.D.forEach(d => d.pts = 0); deal(G); }, next(G) { if (G.rd >= G.N) return K.finish(G, G.D.map(d => d.pts)); G.rd++; deal(G); },
   todo: G => [G.t], moves: (G, i) => { const d = G.D[i], h = d.first ? d.h.filter(c => c !== 'out') : d.h, c = K.one(h), n = CARD[c][1]; return [{ do: 'use', c, x: c === 'out' ? -1 : G.S[n + K.R(Math.max(1, G.S.length - n))] ?? G.S[1] }]; },

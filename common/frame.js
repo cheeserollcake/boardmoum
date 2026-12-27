@@ -13,9 +13,9 @@ const FRAME = (() => {
   const pick = (S, kd, n) => { if (!S) return null; if (S[kd + n]) return S[kd + n]; const L = Object.keys(S).filter(k => k[0] === kd).map(k => +k.slice(1)).sort((a, b) => Math.abs(a - n) - Math.abs(b - n) || b - a); return L.length ? S[kd + L[0]] : null; };
   const px = (e, h) => { e.style.height = h + 'px'; e.style.minHeight = '0'; e.style.flex = 'none'; };
   /* 넘치면 그 칸 안의 것만 줄임 */
-  function shrink(e, id) {
+  function shrink(e, id, wd) {
     const L = [...e.children].filter(c => !c.matches('.mv-l') && getComputedStyle(c).position !== 'absolute'); if (!L.length) return; let z = Z[id] || 1; const set = () => L.forEach(c => c.style.zoom = z < 1 ? z : ''); if (z < 1) set();
-    for (let q = 0; q < 9 && z > .4; q++) { const o = e.scrollHeight - e.clientHeight; if (o <= 2) break; z = Math.max(.4, z * Math.min(.97, Math.max(.8, Math.sqrt(e.clientHeight / e.scrollHeight)))); set(); } if (z < 1) Z[id] = z;
+    for (let q = 0; q < 9 && z > .4; q++) { const o = Math.max(e.scrollHeight - e.clientHeight, wd ? e.scrollWidth - e.clientWidth : 0); if (o <= 2) break; z = Math.max(.4, z * Math.min(.97, Math.max(.8, Math.sqrt(Math.min(e.clientHeight / e.scrollHeight, wd ? e.clientWidth / e.scrollWidth : 1))))); set(); } if (z < 1) Z[id] = z;
   }
   /* 재기: 본 값들 가운데 큰 쪽(q). 드물게 아주 큰 것은 그 칸 안에서 줄여 넣음 */
   const Q = (k, v, q) => { const M = window.FRM, L = (M._ ||= {})[k] ||= []; if (v) { L.push(v); L.sort((a, b) => a - b); } M[k] = L.length ? L[Math.min(L.length - 1, Math.floor(L.length * q))] : 0; };
@@ -25,12 +25,26 @@ const FRAME = (() => {
     const [rw, rh] = REF[kd], s = M ? M.s || 1 : Math.min(1, S[0] / 100 * Math.min(H / rh, W / rw)), pad = 6, lw = W / s, lh = H / s - pad * 2;
     g.style.cssText = `width:${lw}px;max-width:none;margin:0;padding:${pad}px;gap:8px;flex:none;align-self:flex-start;transform-origin:0 0;${s < 1 ? `transform:scale(${s});` : ''}`;
     const fr = document.createElement('div'), ex = document.createElement('div'); fr.className = 'fr'; ex.className = 'fr-x'; const wait = g.querySelector(':scope>.wait'), log = g.querySelector(':scope>.lg'); [...g.children].forEach(c => c === log || c === wait || fr.append(c)); g.prepend(fr); if (log) ex.append(log); g.append(ex);
-    if (!M) px(fr, lh); const tb = fr.querySelector(':scope>.tb:not(.dcx)'); tb ? table(fr, tb, wait, S, M, lh) : plain(fr, wait, S, M, o.key);
+    if (!M) px(fr, lh); const tb = fr.querySelector(':scope>.tb:not(.dcx)'); tb ? table(fr, tb, wait, S, M, lh, kd) : plain(fr, wait, S, M, o.key);
     g.style.marginBottom = s < 1 ? g.offsetHeight * (s - 1) + 'px' : '0';
   }
-  function table(fr, tb, wait, S, M, lh) {
+  /* 둘러앉은 자리(.ring): 나는 아래, 나머지는 위와 좌우에 모두 같은 크기로. 왼쪽 사람은 왼쪽을, 오른쪽 사람은 오른쪽을 아래로 두고 앉은 것처럼 자리째 90도 돌림
+     h 자리 높이(돌리면 폭), w 자리 폭. 가로 화면은 좌우 자리가 판 전체 높이를, 세로 화면은 위 자리와 내 자리 사이를 씀 */
+  function ring(tb, m, c, a, me, S, M, lh, kd) {
+    const cs = getComputedStyle(tb), P = parseFloat(cs.paddingTop), G = 8, W = tb.clientWidth - P * 2, wide = kd === 'l' || kd === 'n', of = q => [...tb.querySelectorAll(q + ' .tb-s')], L = of('.tb-l'), T = of('.tb-t'), R = of('.tb-r'), ns = Math.max(L.length, R.length), nt = T.length, foe = [...L, ...T, ...R], em = a.matches('.em');
+    if (M) { tb.classList.add('ms'); tb.style.minHeight = '0'; } else tb.style.height = '100%';
+    const am = M ? M.a || 0 : S[2] || (em ? 0 : hOf(a)), mm = M ? M.m || 60 : S[4] || hOf(me), low = mm + am + (am ? 7 : 0), h = Math.min(M ? M.t || 80 : S[3] || 80, W * (wide ? .15 : .19)), H = (M ? lh : tb.clientHeight) - P * 2, up = H - low - G, sx = ns ? h + G : 0, ty = nt ? h + G : 0, sideH = wide ? H : up - ty;
+    const w = Math.max(h * 1.15, Math.min(wide ? 340 : kd === 't' ? 310 : 210, nt ? ((wide ? W - 2 * sx : W) - (nt - 1) * G) / nt : 1e4, ns ? (sideH - (ns - 1) * G) / ns : 1e4)), set = (e, x, y, ww, hh, o = '') => { e.style.cssText += `;position:absolute;margin:0;left:${P + x}px;top:${P + y}px;width:${ww}px;${hh == null ? '' : `height:${hh}px;`}min-height:0;min-width:0;max-width:none;${o}`; };
+    const mw = wide ? W - 2 * sx : W, mx = (W - Math.min(mw, 1000)) / 2; set(m, mx, H - low, Math.min(mw, 1000), M ? null : low); set(c, sx, ty, W - 2 * sx, M ? null : Math.max(50, up - ty)); m.style.justifySelf = c.style.alignSelf = 'auto';
+    const y0 = wide ? 0 : ty, col = (Q, x, r) => Q.forEach((e, k) => { const y = y0 + sideH / 2 + ((Q.length - 1) / 2 - k) * (w + G); e.classList.add(r > 0 ? 'q90' : 'q270'); set(e, x - w / 2, y - h / 2, w, M ? null : h, `transform:rotate(${r}deg);`); });
+    col(L, h / 2, 90); col([...R].reverse(), W - h / 2, -90); T.forEach((e, k) => set(e, W / 2 + (k - (nt - 1) / 2) * (w + G) - w / 2, 0, w, M ? null : h));
+    if (M) { Q('t', Math.max(0, ...foe.map(hOf)), .85); Q('a', em ? 0 : hOf(a), .97); Q('m', hOf(me), .95); Q('c', [...c.children].filter(x => getComputedStyle(x).position !== 'absolute').reduce((z, x) => z + hOf(x) + 9, 12), .92); const h2 = Math.min(M.t, W * (wide ? .15 : .19)), lo = M.m + M.a + 7, t2 = nt ? h2 + G : 0, sd = ns ? ns * h2 * 1.5 + (ns - 1) * G : 0; M.need = P * 2 + 12 + (wide ? Math.max(t2 + M.c + G + lo, sd) : t2 + Math.max(M.c, sd) + G + lo); return; }
+    px(me, mm); if (am) px(a, am); else a.style.display = 'none'; foe.forEach(x => shrink(x, 's' + x.dataset.p, 1)); shrink(me, 'me'); if (am) shrink(a, 'a' + (a.querySelector('[data-a*=\'"do":"next"\']') ? 'n' : '')); shrink(c, 'c', 1);
+  }
+  function table(fr, tb, wait, S, M, lh, kd) {
     const m = tb.querySelector('.tb-m'), c = tb.querySelector('.tb-c'); let a = m.querySelector('.tb-a'); if (!a) { a = document.createElement('div'); a.className = 'tb-a em'; m.append(a); }
     const rest = [...fr.children].filter(x => x !== tb); rest.forEach(x => { a.append(x); a.classList.remove('em'); }); if (wait) { if (a.matches('.em')) a.append(wait); else if (wait.querySelector('button')) a.append(wait); else wait.remove(); }
+    if (tb.matches('.ring')) return ring(tb, m, c, a, m.querySelector('.tb-s'), S, M, lh, kd);
     const me = m.querySelector('.tb-s'), cs = getComputedStyle(tb), gap = parseFloat(cs.rowGap) || 0, P = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), grid = cs.display === 'grid', side = grid && /m/.test(cs.gridTemplateAreas.split('"')[1] || '') === false && cs.gridTemplateAreas.includes('c c m'), foe = [...tb.querySelectorAll('.tb-s')].filter(x => x !== me);
     if (M) {                                        // 재기: 아무 높이도 정하지 않고 저절로 커지는 만큼
       tb.style.minHeight = '0'; tb.classList.add('ms'); const top = foe.filter(x => !grid || x.closest('.tb-t')), T = Math.max(0, ...top.map(hOf)), col = q => { const L = [...(tb.querySelector(q)?.querySelectorAll('.tb-s,.tb-tm') || [])]; return L.reduce((z, x) => z + hOf(x) + gap, 0); }, D = grid ? Math.max(col('.tb-l'), col('.tb-r')) : 0, rows = grid ? (tb.querySelector('.tb-t')?.children.length ? 1 : 0) : new Set(foe.map(x => Math.round(x.offsetTop))).size, tm = grid ? 0 : [...tb.querySelectorAll('.tb-tm')].reduce((z, x) => z + hOf(x) + gap, 0), em = a.matches('.em');

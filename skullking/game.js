@@ -15,7 +15,7 @@ const proj = (d, rd) => d.bid == null ? 0 : d.bid ? d.bid === d.won ? d.won * 20
 const deal = G => { const d = shuffle(K.range(0, 69)); G.D.forEach((p, i) => { p.h = d.splice(0, G.rd).sort((a, b) => a - b); p.bid = null; p.won = 0; p.bon = 0; }); G.tr = []; G.last = null; G.gone = []; G.first = (G.rd - 1 + G.s0) % G.N; G.t = G.first; G.stage = 'bid'; };
 kit({
   lib: { kind, col, num, legal, winner, as, led },
-  key: 'skullking', title: '스컬킹', min: 2, max: 6,
+  key: 'skullking', ring: true, title: '스컬킹', min: 2, max: 6,
   rules: ['1라운드는 1장, 2라운드는 2장… 라운드 숫자만큼 카드를 받아요. 카드를 보고 이번에 몇 번 이길지 모두 동시에 예상해요.', '첫 사람이 낸 색과 같은 색을 내야 해요. 그 색이 없으면 아무거나 내요. 특수 카드는 언제나 낼 수 있어요.', '가장 큰 숫자가 이겨요. 검정 카드는 다른 색을 모두 이겨요.', '해적은 숫자와 인어를 이기고, 스컬킹은 해적과 숫자를 이기고, 인어는 스컬킹과 숫자를 이겨요. 해적이 여럿이면 먼저 낸 해적이 이겨요.', '탈출은 무조건 져요. 티그리스는 해적이나 탈출 중 하나로 정해서 내요.', '예상을 딱 맞히면 이긴 횟수마다 20점, 0번을 맞히면 라운드 숫자의 10배 점수! 틀리면 차이마다 10점을 잃고, 0번 예상이 틀리면 라운드 숫자의 10배를 잃어요.', '예상을 맞힌 사람은 보너스도 받아요. 스컬킹으로 해적을 잡으면 해적마다 30점, 인어로 스컬킹을 잡으면 50점이에요.'],
   options: [{ key: 'rounds', label: '라운드', values: [[5, '5라운드'], [7, '7라운드'], [10, '10라운드']], def: 10 }],
   setup(G) { G.D.forEach(d => d.pts = 0); G.s0 = K.R(G.N); deal(G); },

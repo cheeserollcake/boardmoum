@@ -1,7 +1,7 @@
 /* 모든 페이지가 함께 쓰는 것: 설정 저장, 비밀번호 확인, 대화상자, 홈으로 나가기 */
 const BG = (() => {
   const KEY = 'bg.settings';
-  const VERSION = '1227-1300';                           // 화면에 보이는 버전. 새로 올렸는데 그대로면 예전 파일이 열린 것
+  const VERSION = '1227-1500';                           // 화면에 보이는 버전. 새로 올렸는데 그대로면 예전 파일이 열린 것
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
   /* 하던 게임은 이 탭에만 둠: 새로 고침하면 이어지고, 홈으로 나가거나 탭을 닫으면 사라짐 */
@@ -14,6 +14,15 @@ const BG = (() => {
   applyDesign(settings().design);
   addEventListener('storage', e => { if (e.key === KEY) applyDesign(settings().design); });
   /* 연타할 때 확대되거나 글이 골라지지 않게 잠금. 글 쓰는 칸은 그대로 */
+  /* 입력칸을 옮길 때 자판이 앞 칸의 글자를 기억했다가 새 칸에 붙이는 문제 막기
+     1) 다른 칸을 누르는 순간 앞 칸을 먼저 닫아 자판이 새로 시작하게 함  2) 그래도 앞 칸의 끝 글자가 딸려 오면 지우고 자판을 다시 엶 */
+  { const TX = e => e?.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea'), stem = c => { const k = c.charCodeAt(0) - 44032; return k >= 0 && k < 11172 ? String.fromCharCode(44032 + k - k % 28) : c; }; let prev = '', fresh = null, heal = null;
+    document.addEventListener('pointerdown', e => { const t = e.target.closest?.('input,textarea') || e.target.closest?.('label')?.querySelector('input,textarea'), a = document.activeElement; if (!TX(t)) return; for (const k of ['autocorrect', 'autocapitalize']) t.setAttribute(k, 'off'); t.spellcheck = false; if (TX(a) && a !== t) a.blur(); }, true);
+    document.addEventListener('focusout', e => { if (TX(e.target) && e.target.value && e.target !== heal) prev = e.target.value; }, true);
+    document.addEventListener('focusin', e => { const t = e.target; if (!TX(t)) return; fresh = t.value ? null : t; if (TX(e.relatedTarget) && matchMedia('(pointer:coarse)').matches) { t.blur(); setTimeout(() => { if (t.isConnected && !TX(document.activeElement)) t.focus({ preventScroll: true }); }, 60); } }, true);
+    document.addEventListener('compositionend', e => { if (heal === e.target) setTimeout(() => { if (heal === e.target) e.target.value = ''; }); }, true);
+    document.addEventListener('input', e => { const t = e.target, L = prev.slice(-1); if (heal === t) { t.value = ''; return; } if (t !== fresh) return; fresh = null; const c = t.value[0]; if (!c || !/[가-힣]/.test(L) || /Paste|Drop|Replacement/.test(e.inputType || '') || !e.inputType || c !== L && stem(c) !== L && !(prev.length > 1 && t.value.startsWith(prev))) return;
+      heal = t; prev = ''; t.value = ''; t.blur(); t.value = ''; setTimeout(() => { t.value = ''; heal = null; if (t.isConnected) { t.focus({ preventScroll: true }); fresh = null; } t.dispatchEvent(new Event('input', { bubbles: true })); }, 90); }, true); }
   const typing = e => e.target?.closest?.('input,textarea'); for (const t of ['dblclick', 'selectstart', 'contextmenu', 'dragstart']) document.addEventListener(t, e => typing(e) || e.preventDefault()); for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');

@@ -28,7 +28,7 @@ const check = x => `<span class="fs-k ${x ? '' : 'no'}" role="img" aria-label="$
 const coin = n => `<span class="fs-c" aria-hidden="true">${K.times(Math.min(6, n), k => `<i style="margin-left:${k ? -9 : 0}px"></i>`).join('')}</span>`;
 document.body.classList.add('b-forsale'); let LASTST = '';
 kit({
-  key: 'forsale', title: '포세일', min: 3, max: 6,
+  key: 'forsale', ring: true, title: '포세일', min: 3, max: 6,
   rules: ['1번부터 30번까지 집이 있어요. 번호가 클수록 좋은 집이에요.', '1단계 사기: 집이 사람 수만큼 나와요. 차례대로 더 큰 돈을 부르거나 포기해요.', '포기하면 남은 집 중 가장 낮은 번호를 받고, 부른 돈의 절반(반올림)만 내요. 끝까지 남은 사람은 부른 돈을 모두 내고 가장 좋은 집을 받아요.', '집을 모두 사면 2단계 팔기: 수표가 사람 수만큼 나와요. 모두 집을 한 채씩 몰래 골라 동시에 내요.', '높은 번호 집을 낸 사람부터 큰 수표를 받아요.', '수표와 남은 돈을 더해 가장 부자인 사람이 이겨요. 단위는 천 원이에요.'],
   setup(G) { const cut = { 3: 24, 4: 28 }[G.N] || 30; G.deck = shuffle(K.range(1, 30)).slice(0, cut); G.cash = shuffle([0, 0, ...K.range(2, 15).flatMap(x => [x, x])]).slice(0, cut); G.D.forEach(d => { d.c = G.N < 5 ? 18 : 14; d.h = []; d.m = []; }); lot(G); },
   next(G) { G.rd++; if (G.deck.length) lot(G); else if (G.cash.length) sell(G); else K.finish(G, G.D.map(d => d.c + K.sum(d.m)), { unit: '천 원', tie: G.D.map(d => d.c) }); },
