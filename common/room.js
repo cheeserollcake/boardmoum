@@ -81,16 +81,30 @@ function playGame(game) {
   }
   /* 투표: 시작하고 15초가 지나도록 고르지 않은 사람은 기권. 공개하는 연출이 끝난 뒤부터 셈. 한 대로 돌려 가며 할 때는 재지 않음 */
   const VOTING = { chameleon: ['vote'], fakeartist: ['vote', 'judge'], eraser: ['judge'], fivesec: ['judge'], blitz: ['ok'], grabmic: ['vote'], justone: ['judge', 'check'], owlsecret: ['judge'], raon: ['vote', 'judge'], raonline: ['judge'] }, VS = 15;
-  const inVote = x => !!x && !S.local && !!VOTING[game.key]?.includes(x.stage) && (x.stage !== 'check' || !!x.vt); let vs = { k: '', t: 0, n: 0 };
+  /* 자동 진행: 누르기만 하면 되는 단계인데 15초 동안 응답이 없으면 방장 기기가 대신 넘김
+     AUTO: 단계가 시작되고 15초(값은 대신 할 행동, null이면 게임의 건너뛰기). LATE: 모두 함께 고르는 단계. 절반이 넘게 마친 뒤 15초 동안 아무도 더 하지 않으면 남은 사람의 몫을 컴퓨터가 고름 */
+  const AUTO = { chameleon: { look: { do: 'seen' } }, fakeartist: { look: { do: 'seen' } }, decrypto: { look: { do: 'seen' } }, dalmuti: { open: { do: 'ok' }, pick: null, rev: { do: 'rev' } }, themind: { look: { do: 'ok' }, ready: { do: 'ok' } }, chickenchacha: { up: { do: 'ok' } }, blitz: { flip: { do: 'flip' } }, fivesec: { ready: { do: 'go' } }, deepsea: { go: { do: 'go' } }, owlsecret: { roll: { do: 'roll' } }, schoolclue: { done: { do: 'end' } }, scout: { side: { do: 'side' } }, tichu: { grand: { do: 'grand' } }, sweetspicy: { ask: { do: 'ok' } }, raon: { topic: null }, justone: { check: null } };
+  const LATE = { codenames: ['team', 'guess'], soclover: ['solve'], jinxo: ['check'], crossing: ['pick'], skullking: ['bid'], forsale: ['sell'], skull: ['first'], parade: ['pick'], tichu: ['swap'], telestration: ['word'], wavelength: ['dial'], dalmuti: ['tax'] };
+  let vs = { k: '', t: 0, n: 0, ep: 0, lab: '' };
+  const kindOf = G => { if (!G || S.local) return ''; const g = game.key, st = G.up && g === 'chickenchacha' ? 'up' : G.stage; return VOTING[g]?.includes(st) && (st !== 'check' || G.vt) ? 'v' : AUTO[g] && st in AUTO[g] && !G.until ? 'a' : LATE[g]?.includes(st) && !G.until ? 'l' : ''; };
+  /* 지금 기다리는 사람. 코드네임 넘기기와 쏘클로버 확인하기는 한 사람이라도 누른 뒤부터 */
+  const slow = (G, kd) => { const g = game.key; if (g === 'codenames' && G.stage === 'guess') return G.halt?.length ? game.pending(G).filter(id => !G.halt.includes(id)) : []; const P = game.pending(G); if (kd !== 'l') return P; const done = g === 'codenames' ? G.go.length : g === 'soclover' ? G.oks.length : 0; if (g === 'codenames' || g === 'soclover') return done ? P : []; const all = g === 'wavelength' ? S.order.length - 1 : g === 'dalmuti' ? G.tax.length : S.order.length; return P.length * 2 < all || P.length === 1 && all <= 2 ? P : []; };
+  function autoTick(now = Date.now()) {
+    const G = S.phase === 'play' && S.G, kd = kindOf(G), P = kd ? slow(G, kd) : [], one = kd === 'l' || P.length === 1 || G.stage === 'check' && !G.vt, k = P.length ? kd + G.stage + (one ? '|' + P.join() + (kd === 'v' ? '' : G.n ?? S.n) : '') : ''; if (!k) { vs.k = ''; vs.n = 0; vs.lab = ''; return P; }
+    const same = kd === 'v' ? vs.k.startsWith('v' + G.stage) && P.length <= vs.n : k === vs.k; if (!same) { vs.t = now; vs.ep++; } vs.k = k; vs.n = P.length; vs.lab = kd === 'v' ? '투표' : '자동 진행'; vs.t = Math.max(vs.t, Math.min(now, Math.max(G.hold || 0, BG.holdT || 0))); return P;
+  }
+  const stand = (G, id) => { const g = game.key, st = G.up && g === 'chickenchacha' ? 'up' : G.stage, i = S.order.findIndex(p => p.id === id); let a = AUTO[g]?.[st];
+    if (!a && LATE[g]?.includes(st)) { if (g === 'codenames') a = st === 'guess' ? { do: 'stop', on: 1 } : null; else if (g === 'jinxo') a = { do: 'done' }; else if (g === 'wavelength') { const L = G.D.filter(d => d.v != null).map(d => d.v); a = { do: 'v', v: L.length ? Math.round(L.reduce((x, y) => x + y, 0) / L.length) : 50 }; } else if (g !== 'soclover' && g !== 'telestration') try { B.as({ lv: 3, sk: 10 }, 'stand'); a = window.BOT?.[g]?.act(G, i, {}, { id, g: game, ids: S.order.map(p => p.id) }); } catch { } }
+    if (!a || game.act(G, id, a) !== true) game.skip(G, id); };
   function vote15(now) {
-    const G = S.phase === 'play' && S.G, P = inVote(G) ? game.pending(G) : [], k = P.length ? G.stage : ''; if (k !== vs.k || P.length > vs.n) vs = { k, t: now, n: 0 }; vs.n = P.length; if (!k) return; vs.t = Math.max(vs.t, Math.min(now, Math.max(G.hold || 0, BG.holdT || 0))); if (now - vs.t < VS * 1000) return;
-    const st = G.stage; for (const id of P) { if (G.stage !== st || !game.pending(G).includes(id)) break; game.skip(G, id); } vs = { k: '', t: 0, n: 0 }; think = {}; changed();
+    const P = autoTick(now); if (!vs.k || now - vs.t < VS * 1000) return; const G = S.G, st = G.stage, v = vs.k[0] === 'v';
+    for (const id of P) { if (G.stage !== st || !game.pending(G).includes(id)) break; v ? game.skip(G, id) : stand(G, id); } vs.k = ''; vs.n = 0; think = {}; S.mv = { n: Date.now() + Math.random(), i: v ? -1 : S.order.findIndex(p => p.id === P[0]), a: 'auto' }; changed();
   }
   function allReady() { if (S.nx?.a && !pend().length) { const { a, ids } = S.nx; S.nx = null; game.act(S.G, ids[0], a); S.mv = { n: Date.now() + Math.random(), i: -1, a: 'next' }; } return true; }
   /* 플레이 보조: 켠 사람에게만 추천을 함께 보냄. 같은 상태에서는 한 번만 셈 */
   const hpOn = pid => !document.body.classList.contains('how') && (S.local || pid === me.id ? HELP.on() : !!S.hps?.includes(pid)); let HPC = {}, HPM = {};
   const hpOf = pid => { if (!hpOn(pid) || isCom(pid) || resting() || !pend().includes(pid)) return {}; const k = S.n + '|' + S.G.stage + (S.G.n ?? ''); if (HPC[pid]?.k !== k) HPC[pid] = { k, r: HELP.make(game, S.G, pid, S.order.findIndex(p => p.id === pid), S.order.map(p => p.id), HPM[pid] ||= {}) }; return HPC[pid].r ? { hp: HPC[pid].r } : {}; };
-  const viewOf = pid => S.phase === 'play' && S.order.some(p => p.id === pid) ? { ...game.view(S.G, pid), wait: names(pend()), mine: pend().includes(pid), ppl: S.order.map(p => p.name), ...hpOf(pid), mi: S.order.findIndex(p => p.id === pid), ...(resting() ? { nxAll: [!!S.nx?.ids.includes(pid), here().length - pend().length, here().length] } : {}) } : null;
+  const viewOf = pid => S.phase === 'play' && S.order.some(p => p.id === pid) ? { ...game.view(S.G, pid), ...(autoTick(), vs.lab ? { au: [vs.lab, vs.ep] } : {}), wait: names(pend()), mine: pend().includes(pid), ppl: S.order.map(p => p.name), ...hpOf(pid), mi: S.order.findIndex(p => p.id === pid), ...(resting() ? { nxAll: [!!S.nx?.ids.includes(pid), here().length - pend().length, here().length] } : {}) } : null;
   const sendTo = p => net?.send({ t: 'v', to: p.id, n: S.n, room: roomInfo(), V: viewOf(p.id), left: timeLeft(), ack: S.acks[p.id] || 0, note: S.notes[p.id] || null });
   function push() { if (!S?.host || !net) return; sentAt = Date.now(); S.players.forEach(p => p.id !== me.id && !isCom(p.id) && sendTo(p)); }
   function changed() { S.n++; persist(); push(); draw(); }
@@ -100,7 +114,7 @@ function playGame(game) {
     if (typeof r === 'string') { if (pid === me.id || S.local) toast(r); else S.notes[pid] = { id: Date.now(), text: r }; return true; }
     if (r) mark(pid, a, st0); return !!r;
   }
-  let mvSeen = 0; const mark = (pid, a, st0) => { S.mv = { n: Date.now() + Math.random(), i: S.order.findIndex(p => p.id === pid), a: a.do }; const s = window.soundOf?.(game.key, a, S.G, S.order.findIndex(p => p.id === pid), st0); if (s) S.snd = { n: Date.now(), s }; };
+  let mvSeen = 0; const mark = (pid, a, st0) => { S.mv = { n: Date.now() + Math.random(), i: S.order.findIndex(p => p.id === pid), a: a.do }; const s = window.soundOf?.(game.key, a, S.G, S.order.findIndex(p => p.id === pid), st0); if (s) S.snd = { n: Date.now(), s, i: S.mv.i }; };
   function start() {
     S.order = S.players.map(p => ({ ...p })); S.phase = 'play'; S.bm = {}; think = {}; seenN = -1; S.cur = null; S.covered = false; S.pads = {}; S.notes = {}; S.nx = null;
     S.G = game.start(S.order, { ...S.cfg, local: !!S.local }, S.G); changed();
@@ -173,7 +187,8 @@ function playGame(game) {
     if (net) await net.send(S.host ? { t: 'end' } : { t: 'bye', id: me.id }); leave();
   }
   const newCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ', N = '23456789', all = A + N; let c; do c = Array.from(crypto.getRandomValues(new Uint32Array(6)), n => all[n % all.length]).join(''); while (!/[A-Z]/.test(c) || !/\d/.test(c)); return c; };
-  let heard = 0; const listen = (snd, V) => { if (snd && snd.n !== heard) { const old = !heard && Date.now() - snd.n > 4000; heard = snd.n; if (!old) playSound(snd.s); } else if (V.mine && !listen.mine && !V.over && V.wait?.length === 1 && !SIM) SND.play('turn', 0, 900); listen.mine = V.mine; };
+  let heard = 0; const listen = (snd, V) => { if (snd && snd.n !== heard) { const old = !heard && Date.now() - snd.n > 4000; heard = snd.n; if (!old && !(game.mySound && snd.i !== V.me)) playSound(snd.s);   // mySound: 저마다 따로 적는 게임은 내 소리만
+     } else if (V.mine && !listen.mine && !V.over && V.wait?.length === 1 && !SIM) SND.play('turn', 0, 900); listen.mine = V.mine; };
   const hostState = (x = {}) => ({ host: true, n: 1, phase: 'lobby', players: [{ ...me }], order: [], out: [], acks: {}, notes: {}, pads: {}, cfg: { ...defaults(), ...BG.load(KEY + '.cfg', {}) }, G: null, ...x });
   const create = () => { S = hostState({ code: newCode() }); persist(); connect(); draw(); };
   function join(code) {
@@ -316,7 +331,7 @@ function playGame(game) {
   const overHtml = () => S.host ? `<button class="btn go wide" id="again">한 판 더</button><button class="btn sub wide" id="lob">${S.local || S.vs ? '설정으로' : '대기실로 (순서·설정 바꾸기)'}</button>` : '<p class="mute">방장이 다음 판을 시작하면 자동으로 넘어가요.</p>';
   function clock() {                              // 시간 표시: 화면 안의 [data-clock]
     const e = $('[data-clock]'); if (e) { const s = until ? Math.ceil(Math.max(0, until - Date.now()) / 1000) : null; e.textContent = s == null ? '' : s; e.classList.toggle('hot', s != null && s <= 5); } const q = $('[data-rest]'); if (q && !S?.setup) { const k = app.dataset.k; if (clock.k !== k) { clock.k = k; clock.t = Date.now(); } if (BG.holdT > clock.t) clock.t = Math.min(Date.now(), BG.holdT); const n = Math.max(0, REST - Math.floor((Date.now() - clock.t) / 1000)); q.textContent = `모두 누르면 넘어가요. ${Math.min(REST, n)}초 뒤에는 저절로 넘어가요.`; }
-    { const V = S && !S.setup && S.phase !== 'lobby' && (S.host ? S.phase === 'play' && S.G : S.V), on = V && inVote(V); let b = document.getElementById('vt15'); if (!on) { if (b) b.hidden = true; clock.v = ''; return; } if (!b) { b = document.createElement('div'); b.id = 'vt15'; b.setAttribute('role', 'timer'); document.body.append(b); } b.hidden = false; const n = clock.vn || 0, w = S.host ? game.pending(S.G).length : V.wait?.length || 0; if (clock.v !== V.stage || w > n) { clock.v = V.stage; clock.vt = Date.now(); } clock.vn = w; if (BG.holdT > clock.vt) clock.vt = Math.min(Date.now(), BG.holdT); const s = S.host ? VS - (Date.now() - vs.t) / 1000 : VS - (Date.now() - clock.vt) / 1000, q = Math.max(0, Math.min(VS, Math.ceil(s))); b.innerHTML = `투표 <b>${q}</b>초`; b.classList.toggle('hot', q <= 5); }
+    { const on = S && !S.setup ? S.host ? S.phase === 'play' && !S.local && vs.lab && [vs.lab, vs.ep] : S.V?.au : null; let b = document.getElementById('vt15'); if (!on) { if (b) b.hidden = true; clock.v = ''; return; } if (!b) { b = document.createElement('div'); b.id = 'vt15'; b.setAttribute('role', 'timer'); document.body.append(b); } b.hidden = false; if (clock.v !== on[1]) { clock.v = on[1]; clock.vt = Date.now(); } if (BG.holdT > clock.vt) clock.vt = Math.min(Date.now(), BG.holdT); const q = Math.max(0, Math.min(VS, Math.ceil(VS - (Date.now() - (S.host ? vs.t : clock.vt)) / 1000))); b.innerHTML = `${on[0]} <b>${q}</b>초`; b.classList.toggle('hot', q <= 5); const m = innerWidth < 700 && $('.tb-m,.ll-me,.sp-seat.me'), r = m && m.getBoundingClientRect(); b.style.top = r ? r.top + 5 + 'px' : ''; b.style.right = r ? innerWidth - r.right + 6 + 'px' : ''; }
   }
   let lt = Date.now();
   setInterval(() => {

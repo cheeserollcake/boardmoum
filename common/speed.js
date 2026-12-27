@@ -3,12 +3,12 @@ const SEM = {
   // 숫자판. 누른 값은 m.v에 모임
   pad(u, a, o = {}) {
     const v = String(u.m.v ?? ''), key = (t, s, l) => `<button class="sm-k" data-s="${K.J({ v: s })}" ${l ? `aria-label="${l}"` : ''}>${t}</button>`;
-    return `<div class="sm-pad"><output>${v || '?'}</output><div>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => key(n, (v === '0' ? '' : v) + n).replace('data-s', v.length >= (o.max || 3) ? 'disabled data-s' : 'data-s')).join('')}${key('지움', v.slice(0, -1), '한 글자 지우기')}</div></div>${u.btn(o.t || '정답!', { do: 'ans', ...a, v: v === '' ? null : +v }, { k: 'go wide', dis: v === '' })}`;
+    return `<div class="sm-pad ${o.off ? 'off' : ''}" ${o.off ? 'inert' : ''}><div class="sm-an">${o.q ? `<b>${o.q}</b>` : ''}<output>${v || '?'}</output></div><div class="sm-ks">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => key(n, (v === '0' ? '' : v) + n).replace('data-s', v.length >= (o.max || 3) ? 'disabled data-s' : 'data-s')).join('')}${key('지움', v.slice(0, -1), '한 글자 지우기')}</div></div>${u.btn(o.t || '정답!', { do: 'ans', ...a, v: v === '' ? null : +v }, { k: 'go wide', dis: v === '' || o.off })}`;
   },
   // 몫과 나머지처럼 답이 두 개인 숫자판. 누른 값은 m.v와 m.w에, 고른 칸은 m.f에 모임
-  pad2(u, a, names, t) {
+  pad2(u, a, names, t, q = '') {
     const f = u.m.f || 'v', v = String(u.m[f] ?? ''), key = (x, s, l) => `<button class="sm-k" data-s="${K.J({ [f]: s })}" ${v.length >= 2 && s.length > 2 ? 'disabled' : ''} ${l ? `aria-label="${l}"` : ''}>${x}</button>`, F = ['v', 'w'], ok = F.every(k => (u.m[k] ?? '') !== '');
-    return `<div class="sm-two">${F.map((k, j) => `<button class="${f === k ? 'on' : ''}" data-s="${K.J({ f: k })}"><small>${names[j]}</small><b>${u.m[k] || '?'}</b></button>`).join('')}</div><div class="sm-pad one"><div>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => key(n, (v === '0' ? '' : v) + n)).join('')}${key('지움', v.slice(0, -1), '한 글자 지우기')}</div></div>${f === 'v' ? `<button class="btn go wide" data-s="${K.J({ f: 'w' })}" ${v === '' ? 'disabled' : ''}>${names[1]} 쓰기</button>` : u.btn(t, { do: 'ans', ...a, v: +(u.m.v || 0), w: +(u.m.w || 0) }, { k: 'go wide', dis: !ok })}`;
+    return `<div class="sm-pad"><div class="sm-an dbl">${q ? `<b>${q}</b>` : ''}${F.map((k, j) => `<button class="${f === k ? 'on' : ''}" data-s="${K.J({ f: k })}"><small>${names[j]}</small><b>${u.m[k] || '?'}</b></button>`).join('')}</div><div class="sm-ks">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => key(n, (v === '0' ? '' : v) + n)).join('')}${key('지움', v.slice(0, -1), '한 글자 지우기')}</div></div>${f === 'v' ? `<button class="btn go wide" data-s="${K.J({ f: 'w' })}" ${v === '' ? 'disabled' : ''}>${names[1]} 쓰기</button>` : u.btn(t, { do: 'ans', ...a, v: +(u.m.v || 0), w: +(u.m.w || 0) }, { k: 'go wide', dis: !ok })}`;
   },
   road(n, per, f, o = {}) {                                // 구불구불한 길. f(칸) → 칸 안의 내용
     const rows = Math.ceil(n / per); return `<div class="sm-road ${o.k || ''}" style="--per:${per};aspect-ratio:${per}/${(rows * (o.h || 1)).toFixed(2)}">${K.times(n, c => { const r = Math.floor(c / per), x = c % per; return `<div style="left:${(r % 2 ? per - 1 - x : x) / per * 100}%;bottom:${r / rows * 100}%;height:${100 / rows}%">${f(c + 1)}</div>`; }).join('')}</div>`;

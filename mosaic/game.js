@@ -135,11 +135,11 @@ function allNext(force) {
 /* 15초 동안 다 누르지 않으면 저절로 넘어감 */
 let voteK = '', voteT = 0;
 setInterval(() => {                             // 투표하고 15초가 지나면 남은 사람은 기권
-  const r = S?.room, t = r?.turn, k = r?.phase === 'play' && t?.stage === 'vote' && S.practice !== 'all' ? t.key : ''; if (k !== voteK) { voteK = k; voteT = Date.now(); } if (!k) return; const left = Math.max(0, 15 - Math.floor((Date.now() - voteT) / 1000)), q = document.querySelector('[data-vt]'); if (q) q.textContent = `${left}초 안에 고르지 않으면 기권이에요.`; if (S.host && !left) { voteK = '-'; countVotes(true); changed(); }
+  const r = S?.room, t = r?.turn, k = r?.phase === 'play' && ['vote', 'ask'].includes(t?.stage) ? t.stage + t.key : ''; if (k !== voteK) { voteK = k; voteT = Date.now(); } if (!k) return; const left = Math.max(0, 15 - Math.floor((Date.now() - voteT) / 1000)), q = document.querySelector('[data-vt]'); if (q) q.textContent = t.stage === 'ask' ? `${left}초 안에 고르지 않으면 투표하지 않아요.` : `${left}초 안에 고르지 않으면 기권이에요.`; if (S.host && !left) { voteK = '-'; t.stage === 'ask' ? endAct('no') : countVotes(true); changed(); }
 }, 400);
 let restK = '', restT = 0;
 setInterval(() => {
-  const r = S?.room, t = r?.turn, q = document.querySelector('[data-rest]'), k = r?.phase === 'play' && (t ? t.stage === 'result' && t.key : r.over && 'r' + r.round) || ''; if (k !== restK) { restK = k; restT = Date.now(); } if (!k || S.practice) return;
+  const r = S?.room, t = r?.turn, q = document.querySelector('[data-rest]'), k = r?.phase === 'play' && (t ? t.stage === 'result' && t.key : r.over && 'r' + r.round) || ''; if (k !== restK) { restK = k; restT = Date.now(); } if (!k) return;
   const left = Math.max(0, 15 - Math.floor((Date.now() - restT) / 1000)); if (q) q.textContent = `모두 누르면 넘어가요. ${left}초 뒤에는 저절로 넘어가요.`; if (S.host && !left) { restT = Date.now(); allNext(true); changed(); }
 }, 500);
 const nextTurn = () => { S.room.turn = null; openNext(); changed(); };
@@ -561,7 +561,7 @@ function turnScreen() {
   let ui;
   if (t.stage === 'guess') ui = mineTurn ? `<form id="af"><label class="f" style="margin:0 0 10px">${who} 님, 무엇을 그린 걸까요?<input class="in" id="ans" autocomplete="off" maxlength="20" placeholder="비밀코드" ${wait ? 'disabled' : ''}></label><p class="err" role="alert"></p><button class="btn go wide" ${wait ? 'disabled' : ''}>${wait ? '보내는 중…' : '정답 확인'}</button></form><button class="txt" id="giveup" ${wait ? 'disabled' : ''}>모르겠어요</button>`
     : `${h(`${who} 님이<br>맞히고 있어요`)}<p>그림을 함께 봐요. 답은 말하지 마세요.</p>`;
-  else if (t.stage === 'ask') ui = h('오답이에요', 'coral') + pair + (mineTurn ? `<p style="font-size:19px"><b>정답 인정 여부를 투표에 부치겠습니까?</b></p><div class="row"><button class="btn" id="yes" ${wait ? 'disabled' : ''}>예</button><button class="btn sub" id="no" ${wait ? 'disabled' : ''}>아니요</button></div>` : `<p>${who} 님이 투표에 부칠지 정하고 있어요.</p>`);
+  else if (t.stage === 'ask') ui = h('오답이에요', 'coral') + pair + (mineTurn ? `<p style="font-size:19px"><b>정답 인정 여부를 투표에 부치겠습니까?</b></p><div class="row"><button class="btn" id="yes" ${wait ? 'disabled' : ''}>예</button><button class="btn sub" id="no" ${wait ? 'disabled' : ''}>아니요</button></div>` : `<p>${who} 님이 투표에 부칠지 정하고 있어요.</p>`) + '<p class="mute" data-vt>15초 안에 고르지 않으면 투표하지 않아요.</p>';
   else if (t.stage === 'vote') ui = h('정답으로 인정할까요?') + pair + (asker && !wait ? `<p><b>${esc(all || S.practice || r.mix ? asker.name : guesser(r.order, me.id).name)}</b> 님이 골라 주세요.</p><div class="row"><button class="btn" id="y">인정하기</button><button class="btn go" id="n">오답</button></div>`
     : `<p style="font-size:18px">${V.some(p => p.id === me.id) ? '투표했어요.' : '다른 사람들이 투표하고 있어요.'} (${t.voted.length}/${V.length}명)</p>`) + '<p class="mute" data-vt>15초 안에 고르지 않으면 기권이에요.</p><p class="mute">모두 투표하면 결과가 나와요. 누가 무엇을 골랐는지는 나오지 않아요.</p>';
   else ui = h({ ok: '정답! +1점', vote: '인정! +1점', no: t.yes == null ? '아쉬워요' : '인정되지 않았어요' }[t.st], good ? 'blue' : 'coral') + pair + (t.yes == null ? '' : `<p style="font-size:19px">인정 <b>${t.yes}표</b>, 오답 <b>${t.no}표</b></p>`)

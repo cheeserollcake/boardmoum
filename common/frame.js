@@ -9,7 +9,7 @@ const FRAME = (() => {
   /* 할 일 칸으로 옮길 것. 판을 품은 폼은 단추만 옮김 */
   const ACT = 'form,.btn.wide,.act,.row,.tools,#cnok,#next,.tb-act', BOARD = '.sc-board,.jx,.er-w,.er-pad,.st-sh,.jo,.pad';
   const NOACT = { splendor: 1, starletter: 1, nothanks: 1, owlsecret: 1, decrypto: 1 };
-  let Z = { k: '' };
+  let Z = { k: '' }; const wide_ = kd => kd === 'l' || kd === 'n' ? 340 : kd === 't' ? 310 : 210;
   const pick = (S, kd, n) => { if (!S) return null; if (S[kd + n]) return S[kd + n]; const L = Object.keys(S).filter(k => k[0] === kd).map(k => +k.slice(1)).sort((a, b) => Math.abs(a - n) - Math.abs(b - n) || b - a); return L.length ? S[kd + L[0]] : null; };
   const px = (e, h) => { e.style.height = h + 'px'; e.style.minHeight = '0'; e.style.flex = 'none'; };
   /* 넘치면 그 칸 안의 것만 줄임 */
@@ -21,8 +21,8 @@ const FRAME = (() => {
   const Q = (k, v, q) => { const M = window.FRM, L = (M._ ||= {})[k] ||= []; if (v) { L.push(v); L.sort((a, b) => a - b); } M[k] = L.length ? L[Math.min(L.length - 1, Math.floor(L.length * q))] : 0; };
   const hOf = e => e ? e.offsetHeight : 0;
   function run(app, o) {
-    const g = app.firstElementChild; if (!g?.matches('.g') || o.key === 'mosaic') return; const W = app.clientWidth, H = app.clientHeight, kd = kindOf(W, H), n = o.n || 4, S = pick(window.SLOTS?.[o.key + ':' + o.mode], kd, n) || pick(window.SLOTS?.[o.key], kd, n) || [100, 0, 0, 0, 0], M = window.FRM, k = [o.key, o.mode, W, H, n].join(); if (Z.k !== k) Z = { k };
-    const [rw, rh] = REF[kd], s = M ? M.s || 1 : Math.min(1, S[0] / 100 * Math.min(H / rh, W / rw)), pad = 6, lw = W / s, lh = H / s - pad * 2;
+    const g = app.firstElementChild; if (!g?.matches('.g') || o.key === 'mosaic') return; const W = app.clientWidth, H = app.clientHeight, k0 = kindOf(W, H), kd = k0 === 'n' && innerHeight > innerWidth && (innerWidth >= 760 || g.querySelector('.tb.se')) ? 't' : k0, n = o.n || 4, S = pick(window.SLOTS?.[o.key + ':' + o.mode], kd, n) || pick(window.SLOTS?.[o.key], kd, n) || [100, 0, 0, 0, 0], M = window.FRM, k = [o.key, o.mode, W, H, n].join(); if (Z.k !== k) Z = { k };
+    const [rw, rh] = REF[kd], wide1 = W > H && W > 560 && g.querySelector('.tb.se') ? W / 1060 : 9, s = Math.min(wide1, M ? M.s || 1 : Math.min(1, S[0] / 100 * Math.min(H / rh, W / rw))), pad = 6, lw = W / s, lh = H / s - pad * 2;
     g.style.cssText = `width:${lw}px;max-width:none;margin:0;padding:${pad}px;gap:8px;flex:none;align-self:flex-start;transform-origin:0 0;${s < 1 ? `transform:scale(${s});` : ''}`;
     const fr = document.createElement('div'), ex = document.createElement('div'); fr.className = 'fr'; ex.className = 'fr-x'; const wait = g.querySelector(':scope>.wait'), log = g.querySelector(':scope>.lg'); [...g.children].forEach(c => c === log || c === wait || fr.append(c)); g.prepend(fr); if (log) ex.append(log); g.append(ex);
     if (!M) px(fr, lh); const tb = fr.querySelector(':scope>.tb:not(.dcx)'); tb ? table(fr, tb, wait, S, M, lh, kd) : plain(fr, wait, S, M, o.key);
@@ -30,16 +30,20 @@ const FRAME = (() => {
   }
   /* 둘러앉은 자리(.ring): 나는 아래, 나머지는 위와 좌우에 모두 같은 크기로. 왼쪽 사람은 왼쪽을, 오른쪽 사람은 오른쪽을 아래로 두고 앉은 것처럼 자리째 90도 돌림
      h 자리 높이(돌리면 폭), w 자리 폭. 가로 화면은 좌우 자리가 판 전체 높이를, 세로 화면은 위 자리와 내 자리 사이를 씀 */
+  /* 블리츠: 카드가 자리를 꽉 채우도록 크기를 정함. 쌓인 장수나 글자 수가 달라도 카드 크기는 늘 같음 */
+  const BIG = { bz: { c: [.2, .235], w: { l: 390, n: 390, t: 350, p: 250 } } };
+  function cards(tb, kd) { tb.querySelectorAll('.tb-s').forEach(e => { const t = e.querySelector('.bz-c'), H = e.clientHeight - 30, W = Math.min(e.clientWidth - (kd === 'p' ? 74 : 98), H * 1.55); [e.querySelector('.bz-st'), e.querySelector('.bz-e')].forEach(x => { if (x) { x.style.width = W + 'px'; x.style.height = H + 'px'; } }); if (t) { const n = +t.dataset.n, two = n > 6; t.style.setProperty('--f', (n < 2 ? H * .4 : Math.min(H * (two ? .19 : .23), (W - 16) / (two ? Math.max(6.5, n * .72) : n + .6))).toFixed(1) + 'px'); t.style.setProperty('--y', (H * (n < 2 ? .36 : .4)).toFixed(1) + 'px'); } }); }
   function ring(tb, m, c, a, me, S, M, lh, kd) {
+    const bg = tb.matches('.bz') && BIG.bz, cap = bg ? bg.c : [.15, .19], wx = bg ? bg.w[kd] : wide_(kd);
     const cs = getComputedStyle(tb), P = parseFloat(cs.paddingTop), G = 8, W = tb.clientWidth - P * 2, wide = kd === 'l' || kd === 'n', of = q => [...tb.querySelectorAll(q + ' .tb-s')], L = of('.tb-l'), T = of('.tb-t'), R = of('.tb-r'), ns = Math.max(L.length, R.length), nt = T.length, foe = [...L, ...T, ...R], em = a.matches('.em');
     if (M) { tb.classList.add('ms'); tb.style.minHeight = '0'; } else tb.style.height = '100%';
-    const am = M ? M.a || 0 : S[2] || (em ? 0 : hOf(a)), mm = M ? M.m || 60 : S[4] || hOf(me), low = mm + am + (am ? 7 : 0), h = Math.min(M ? M.t || 80 : S[3] || 80, W * (wide ? .15 : .19)), H = (M ? lh : tb.clientHeight) - P * 2, up = H - low - G, sx = ns ? h + G : 0, ty = nt ? h + G : 0, sideH = wide ? H : up - ty;
-    const w = Math.max(h * 1.15, Math.min(wide ? 340 : kd === 't' ? 310 : 210, nt ? ((wide ? W - 2 * sx : W) - (nt - 1) * G) / nt : 1e4, ns ? (sideH - (ns - 1) * G) / ns : 1e4)), set = (e, x, y, ww, hh, o = '') => { e.style.cssText += `;position:absolute;margin:0;left:${P + x}px;top:${P + y}px;width:${ww}px;${hh == null ? '' : `height:${hh}px;`}min-height:0;min-width:0;max-width:none;${o}`; };
+    const am = M ? M.a || 0 : S[2] || (em ? 0 : hOf(a)), mm = M ? M.m || 60 : S[4] || hOf(me), low = mm + am + (am ? 7 : 0), h = Math.min(M ? M.t || 80 : S[3] || 80, W * cap[wide ? 0 : 1]), H = (M ? lh : tb.clientHeight) - P * 2, up = H - low - G, sx = ns ? h + G : 0, ty = nt ? h + G : 0, sideH = wide ? H : up - ty;
+    const w = Math.max(h * 1.15, Math.min(wx, nt ? ((wide ? W - 2 * sx : W) - (nt - 1) * G) / nt : 1e4, ns ? (sideH - (ns - 1) * G) / ns : 1e4)), set = (e, x, y, ww, hh, o = '') => { e.style.cssText += `;position:absolute;margin:0;left:${P + x}px;top:${P + y}px;width:${ww}px;${hh == null ? '' : `height:${hh}px;`}min-height:0;min-width:0;max-width:none;${o}`; };
     const mw = wide ? W - 2 * sx : W, mx = (W - Math.min(mw, 1000)) / 2; set(m, mx, H - low, Math.min(mw, 1000), M ? null : low); set(c, sx, ty, W - 2 * sx, M ? null : Math.max(50, up - ty)); m.style.justifySelf = c.style.alignSelf = 'auto';
     const y0 = wide ? 0 : ty, col = (Q, x, r) => Q.forEach((e, k) => { const y = y0 + sideH / 2 + ((Q.length - 1) / 2 - k) * (w + G); e.classList.add(r > 0 ? 'q90' : 'q270'); set(e, x - w / 2, y - h / 2, w, M ? null : h, `transform:rotate(${r}deg);`); });
     col(L, h / 2, 90); col([...R].reverse(), W - h / 2, -90); T.forEach((e, k) => set(e, W / 2 + (k - (nt - 1) / 2) * (w + G) - w / 2, 0, w, M ? null : h));
-    if (M) { Q('t', Math.max(0, ...foe.map(hOf)), .85); Q('a', em ? 0 : hOf(a), .97); Q('m', hOf(me), .95); Q('c', [...c.children].filter(x => getComputedStyle(x).position !== 'absolute').reduce((z, x) => z + hOf(x) + 9, 12), .92); const h2 = Math.min(M.t, W * (wide ? .15 : .19)), lo = M.m + M.a + 7, t2 = nt ? h2 + G : 0, sd = ns ? ns * h2 * 1.5 + (ns - 1) * G : 0; M.need = P * 2 + 12 + (wide ? Math.max(t2 + M.c + G + lo, sd) : t2 + Math.max(M.c, sd) + G + lo); return; }
-    px(me, mm); if (am) px(a, am); else a.style.display = 'none'; foe.forEach(x => shrink(x, 's' + x.dataset.p, 1)); shrink(me, 'me'); if (am) shrink(a, 'a' + (a.querySelector('[data-a*=\'"do":"next"\']') ? 'n' : '')); shrink(c, 'c', 1);
+    if (M) { Q('t', Math.max(0, ...foe.map(hOf)), .85); Q('a', em ? 0 : hOf(a), .97); Q('m', hOf(me), .95); Q('c', [...c.children].filter(x => getComputedStyle(x).position !== 'absolute').reduce((z, x) => z + hOf(x) + 9, 12), .92); const h2 = Math.min(M.t, W * cap[wide ? 0 : 1]), lo = M.m + M.a + 7, t2 = nt ? h2 + G : 0, sd = ns ? ns * h2 * 1.5 + (ns - 1) * G : 0; M.need = P * 2 + 12 + (wide ? Math.max(t2 + M.c + G + lo, sd) : t2 + Math.max(M.c, sd) + G + lo); return; }
+    px(me, mm); if (am) px(a, am); else a.style.display = 'none'; if (bg) cards(tb, kd); foe.forEach(x => shrink(x, 's' + x.dataset.p, 1)); shrink(me, 'me'); if (am) shrink(a, 'a' + (a.querySelector('[data-a*=\'"do":"next"\']') ? 'n' : '')); shrink(c, 'c', 1);
   }
   function table(fr, tb, wait, S, M, lh, kd) {
     const m = tb.querySelector('.tb-m'), c = tb.querySelector('.tb-c'); let a = m.querySelector('.tb-a'); if (!a) { a = document.createElement('div'); a.className = 'tb-a em'; m.append(a); }
@@ -54,7 +58,7 @@ const FRAME = (() => {
     const [, , sa, st, sm, se] = S; tb.style.height = '100%'; tb.style.minHeight = '0'; const am = sa || (a.matches('.em') ? 0 : hOf(a)), mm = sm || hOf(me);
     if (grid) { const R = cs.gridTemplateAreas.split('" "').length, t = tb.querySelector('.tb-t')?.children.length || side ? st : 0; tb.style.gridTemplateRows = side ? `${st || 'auto'}${st ? 'px' : ''} minmax(0,1fr)` : `${t ? t + 'px' : 'auto'} minmax(0,1fr) ${mm + am + (am ? 7 : 0)}px`; tb.querySelectorAll('.tb-t .tb-s').forEach(x => { x.style.height = '100%'; x.style.minHeight = '0'; }); tb.querySelectorAll('.tb-l .tb-s,.tb-r .tb-s').forEach(x => { x.style.height = side ? '100%' : (se || st || hOf(x)) + 'px'; x.style.minHeight = '0'; }); }
     else if (st) foe.forEach(x => { x.style.height = st + 'px'; x.style.minHeight = '0'; });
-    px(me, mm); if (am) px(a, am); else a.style.display = 'none'; c.style.minHeight = '0';
+    px(me, mm); if (am) px(a, am); else a.style.display = 'none'; c.style.minHeight = '0'; if (side && am && tb.matches('.se')) { m.style.alignSelf = 'stretch'; px(a, Math.max(am, m.clientHeight - mm - 7)); }
     if (!grid) { px(m, mm + am + (am ? 7 : 0)); m.style.flex = '0 0 100%'; tb.style.alignContent = 'flex-start'; const t = c.offsetTop, h = tb.clientHeight - parseFloat(cs.paddingBottom) - t - gap - (mm + am + (am ? 7 : 0)); c.style.height = Math.max(60, h) + 'px'; c.style.flex = '0 0 100%'; }
     foe.forEach(x => st && shrink(x, 's' + x.dataset.p)); shrink(me, 'me'); if (am) shrink(a, 'a' + (a.querySelector('[data-a*=\'"do":"next"\']') ? 'n' : '')); shrink(c, 'c');
   }

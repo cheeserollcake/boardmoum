@@ -10,7 +10,6 @@ function plays(G, i) {
   for (const S of need === 3 ? [[0, 1, 2]] : [[0, 1], [0, 2], [1, 2], [0, 1, 2]]) go(S, []); return out;
 }
 const turn = G => { G.t = (G.t + 1) % G.N; }, grab = (G, d) => { d.h.push(G.pile.pop()); sort(d.h); }, sort = h => h.sort((a, b) => (a === STAR ? 999 : a) - (b === STAR ? 999 : b));
-let SEEN = '';
 kit({
   lib: { plays, STAR }, key: 'trifacta', title: '트라이팩타', min: 2, max: 4, logs: 3,
   rules: ['삼각판의 세 수는 언제나 짝이 맞아야 해요. 곱셈·나눗셈 판은 아래 두 수를 곱하면 위의 수, 덧셈·뺄셈 판은 아래 두 수를 더하면 위의 수예요.', '각자 카드 6장을 보관대에 세워 나만 봐요. 나머지 카드는 판 둘레에 뒤집어 흩어 놓아요.', '첫 사람은 카드 3장으로 빈 판을 채워요. 그다음부터는 카드 2장이나 3장을 이미 놓인 카드 위에 올려 새로운 식을 만들어요.', '예: 판이 3, 4, 12일 때 6과 18을 올리면 3 × 6 = 18!', '쓸 수 있는 카드가 없으면 새 카드를 1장 가져와요.', '틀린 식을 내면 카드를 보관대로 되가져오고 차례가 끝나요. 내기 전에 잘 확인해요!', '★ 와일드카드는 100까지의 어떤 수로도 쓸 수 있어요. 낼 때 어떤 수인지 정해요.', '차례가 끝나면 판을 다음 사람 쪽으로 돌려 줘요. 보관대의 카드를 가장 먼저 다 쓴 사람이 "트라이팩타!"를 외치며 이겨요.'],
@@ -37,15 +36,15 @@ kit({
     const R = [...Array(18)].map((_, k) => { const a = k / 18 * 6.283 + .3, r = .47 + (k * 7 % 5) * .012; return [50 + Math.cos(a) * r * 100, 50 + Math.sin(a) * r * 92, k * 83 % 360]; }), scat = K.range(0, Math.min(18, V.pile) - 1).map(k => `<i style="left:${R[k][0].toFixed(1)}%;top:${R[k][1].toFixed(1)}%;transform:translate(-50%,-50%) rotate(${R[k][2]}deg)">${back()}</i>`).join('');
     const board = `<div class="tf-f">${scat}<div class="tf-b"><svg viewBox="0 0 200 174" aria-hidden="true"><path d="M100 5L195 169H5z" fill="${add ? '#8fd0f5' : '#a8d64f'}" stroke="${add ? '#1f5fa8' : '#5b2a8f'}" stroke-width="9" stroke-linejoin="round"/></svg>${[0, 1, 2].map(slot).join('')}<b class="op">${S}</b><b class="q l">${add ? '−' : '÷'}</b><b class="q r">${add ? '−' : '÷'}</b></div></div>`;
     if (V.over) return u.table({ k: 'tf', seat, mid: board });
-    const o = V.oops, mid = board + (n ? `<p class="tf-e">${[0, 1, 2].map(s => num(s) ?? '□').join(' ').replace(/^(\S+) (\S+) (\S+)$/, `$1 ${S} $2 = $3`)}</p>` : o ? `<p class="tf-e no">${u.nm(o.i)} 님: ${o.X[0]} ${S} ${o.X[1]}{은} ${o.X[2]}{이} 아니에요!</p>` : '') + u.msg(u.mineT(), V.mine ? c != null ? '놓을 자리를 눌러요.' : first ? '카드 3장으로 빈 판을 채워요.' : '카드 2장이나 3장을 올려 새로운 식을 만들어요.' : '');
-    const wild = Object.entries(W).filter(([, k]) => V.h[k] === '★').map(([s]) => `<label class="f tf-v">★ ${NAME[s]} 카드의 수<input class="in" id="v${s}" data-in="v${s}" data-w inputmode="numeric" maxlength="3" autocomplete="off" value="${u.esc(m['v' + s] ?? '')}"></label>`).join(''), ready = n >= (first ? 3 : 2);
-    const act = `<div class="tf-h">${V.h.map((x, k) => `<button class="${c === k ? 'on' : ''} ${used.includes(k) ? 'dim' : ''}" ${V.mine && !used.includes(k) ? `data-s="${K.J({ c: c === k ? null : k })}"` : 'disabled'} aria-label="${x === '★' ? '와일드카드' : x}">${tri(x, { star: x === '★' })}</button>`).join('')}</div>` + (V.mine ? wild + `<div class="act">${u.btn(!ready ? `카드를 ${first ? 3 : 2}장 놓아요` : V.h.length === n ? '트라이팩타!' : '이 식으로 내기', { do: 'put', P: Object.entries(W).map(([s, k]) => [+s, k]), v0: '$v0', v1: '$v1', v2: '$v2' }, { dis: !ready })}${n ? u.sel('되가져오기', { W: {}, c: null }, false) : ''}${u.btn(V.pile ? '새 카드 1장 가져오기' : '넘기기', { do: 'draw' }, { k: '' })}</div>` : '');
+    // 자리 고정: 식·안내·★의 수·단추 줄은 내용이 없어도 늘 같은 높이로 두어, 카드를 놓거나 ★를 써도 판과 단추가 밀리지 않게 함
+    const o = V.oops, mine = V.mine, eq = n ? `<p class="tf-e">${[0, 1, 2].map(s => num(s) ?? '□').join(' ').replace(/^(\S+) (\S+) (\S+)$/, `$1 ${S} $2 = $3`)}</p>` : o ? `<p class="tf-e no">${u.nm(o.i)} 님: ${o.X[0]} ${S} ${o.X[1]}{은} ${o.X[2]}{이} 아니에요!</p>` : '';
+    const mid = `<div class="tf-m">${board}<div class="tf-i"><div class="tf-t">${u.msg(u.mineT(), mine ? c != null ? '놓을 자리를 눌러요.' : first ? '카드 3장으로 빈 판을 채워요.' : '카드 2장이나 3장으로 새 식을 만들어요.' : '')}</div><div class="tf-q">${eq}</div></div></div>`;
+    const wild = Object.entries(W).filter(([, k]) => V.h[k] === '★').map(([s]) => `<label class="f tf-v"><span>★ ${NAME[s]}</span><input class="in" id="v${s}" data-in="v${s}" data-w inputmode="numeric" maxlength="3" autocomplete="off" aria-label="★ ${NAME[s]} 카드의 수" placeholder="수" value="${u.esc(m['v' + s] ?? '')}"></label>`).join(''), ready = n >= (first ? 3 : 2), N = V.h.length;
+    const act = `<div class="tf-h" style="--n1:${N};--n2:${N > 7 ? Math.ceil(N / 2) : N};--n3:${N > 14 ? Math.ceil(N / 3) : N}">${V.h.map((x, k) => `<button class="${c === k ? 'on' : ''} ${used.includes(k) ? 'dim' : ''}" ${mine && !used.includes(k) ? `data-s="${K.J({ c: c === k ? null : k })}"` : 'disabled'} aria-label="${x === '★' ? '와일드카드' : x}">${tri(x, { star: x === '★' })}</button>`).join('')}</div><div class="tf-x">${mine ? wild || (V.h.includes('★') ? '<small>★ 카드를 판에 놓으면 여기에 수를 써요.</small>' : '') : ''}</div>` + (mine ? `<div class="act tf-a">${u.btn(ready && N === n ? '트라이팩타!' : '이 식으로 내기', { do: 'put', P: Object.entries(W).map(([s, k]) => [+s, k]), v0: '$v0', v1: '$v1', v2: '$v2' }, { dis: !ready })}<button type="button" class="btn sub" ${n ? `data-s="${K.J({ W: {}, c: null })}"` : 'disabled'}>되가져오기</button>${u.btn(V.pile ? '새 카드 받기' : '넘기기', { do: 'draw' }, { k: '' })}</div>` : '');
     return u.table({ k: 'tf', seat, mid, act });
   },
   after(el, V, api) {
     el.querySelectorAll('[data-w]').forEach(x => x.addEventListener('input', () => { x.value = x.value.replace(/\D/g, ''); api.mem[x.dataset.in] = x.value; api.redraw(); }));
-    // 차례가 바뀌면 판을 다음 사람 쪽으로 돌림
-    const k = V.n + '|' + V.t, b = el.querySelector('.tf-b'); if (SEEN && SEEN !== k && b?.animate && !V.over) b.animate([{ transform: 'rotate(-120deg)' }, { transform: 'none' }], { duration: 600, easing: 'cubic-bezier(.3,.8,.3,1)' }); SEEN = k;
   },
 });
 }
