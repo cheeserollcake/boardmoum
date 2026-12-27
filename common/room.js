@@ -19,15 +19,6 @@
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const normText = x => String(x ?? '').normalize('NFC').replace(/\s/g, '').toLowerCase();
 const PRACTICE = parent !== window && /^#(sim-\d+|how)$/.test(location.hash), ME = PRACTICE ? '' : ' (나)';   // 연습의 나눈 화면에서는 '나'를 쓰지 않고 이름만 보여 줌
-const FACE = ['#e2574c', '#3f7fd6', '#2f9e5b', '#e59a1c', '#8b5fd0', '#1c99a3', '#d64f97', '#7a8494', '#a0672f', '#5a6b2f'], FACE_SVG = i => `<svg class="av" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#fff"/><path d="M4.500 33Q7 23 20 23T35.500 33A19 19 0 0 1 4.500 33Z" fill="${FACE[i % 10]}"/><circle cx="20" cy="16" r="8.500" fill="#f7d3ae"/><path d="${['M11 16Q10 6 20 6T29 16Q26 11 20 11T11 16Z', 'M10.500 21Q8 5 20 5.500T29.500 21L27 14Q21 13 17 10Q15 14 12.500 14Z', 'M11 14L12 7L16 9L20 5L24 9L28 7L29 14Q20 9 11 14Z'][i % 3]}" fill="${['#4a3323', '#2b2430', '#8a5426', '#3a2a1c'][i % 4]}"/><circle cx="17" cy="17" r="1.200"/><circle cx="23" cy="17" r="1.200"/><path d="M17 20.300Q20 22.500 23 20.300" fill="none" stroke="#9a4a30" stroke-width="1.300" stroke-linecap="round"/><circle cx="20" cy="20" r="19" fill="none" stroke="${FACE[i % 10]}" stroke-width="2"/></svg>`;
-/* 둘러앉기: 탁자 틀(u.table)을 쓰지 않는 게임도 가운데 판을 두고 둘러앉음. 이름표에 점수와 지금 할 사람을 함께 보임. V.ppl 이름, V.mi 내 번호 */
-const RING = /^(chameleon|codenames|eraser|fakeartist|grabmic|jinxo|justone|mahe|schoolclue|streamsmetro|telestration|wavelength|soclover|owlsecret)$/;
-function ring(key, V, html) {
-  const P = V.ppl, N = P?.length || 0; if (!RING.test(key) || N < 2 || V.over && key === 'telestration') return html;
-  const esc = BG.esc, me = Math.max(0, V.mi ?? 0), pts = Object.fromEntries((V.score?.each || []).map(([a, b]) => [a, b])), now = V.wait || [], dp = !/data-p=/.test(html), S = ['', 't', 'lr', 'ltr', 'lttr', 'ltttr', 'llttrr', 'lltttrr', 'llttttrr', 'lltttttrr'][N - 1] ?? 'll' + 't'.repeat(Math.max(1, N - 5)) + 'rr';
-  const one = (i, m) => `<div class="rz-s ${m ? 'me' : ''} ${now.includes(P[i]) && !V.over ? 'now' : ''} ${V.tm ? 'tm-' + V.tm[i] : ''}" ${dp ? `data-p="${i}"` : ''}>${FACE_SVG(i)}<span>${esc(P[i])}${m ? ME : ''}</span>${pts[P[i]] != null ? `<b>${esc(pts[P[i]])}</b>` : ''}</div>`, G = { l: '', t: '', r: '' }; [...S].forEach((c, k) => G[c] += one((me + k + 1) % N));
-  return `<div class="rz q${N}"><div class="rz-l">${G.l}</div><div class="rz-t">${G.t}</div><div class="rz-r">${G.r}</div><div class="rz-c g">${html}</div><div class="rz-m">${one(me, true)}</div></div>`;
-}
 const cut = (x, n = 20) => String(x ?? '').trim().replace(/\s+/g, ' ').slice(0, n);
 /* 답 인정 투표. 투표할 사람이 모두 골라야 끝나고, 절반을 넘어야 인정(동점은 인정 안 함). votes: { 사람: true 인정 / false 오답 / null 건너뜀 } */
 const VOTE = {
@@ -80,8 +71,17 @@ function playGame(game) {
     if (a) { if (!game.act(JSON.parse(JSON.stringify(S.G)), id, a)) return false; if (S.nx?.a && JSON.stringify(S.nx.a) !== JSON.stringify(a)) S.nx = null; }   // 이미 지난 라운드의 것은 무시
     S.nx ||= { a: null, ids: [] }; if (a) S.nx.a = a; if (!S.nx.ids.includes(id)) S.nx.ids.push(id); return allReady();
   }
+  /* 30초 동안 누르지 않은 사람이 있어도 다음으로 넘어감. 기다리는 동안 판이 바뀌면 처음부터 다시 셈 */
+  const REST = 30, nextOf = G => G.n !== undefined ? { do: 'next', n: G.n } : { do: 'next', k: G.round ?? G.b ?? G.turn };
+  let rs = { k: '', t: 0 }; function rest30(now) {
+    const G = S.phase === 'play' && S.G, r = G && ['result', 'end'].includes(G.stage) ? [G.stage, G.n, G.round, G.b, G.turn, G.rd].join() : ''; if (r !== rs.k) rs = { k: r, t: now }; if (!r || now - rs.t < REST * 1000) return; rs = { k: '', t: 0 };
+    const P = game.pending(G), a = S.nx?.a || nextOf(G); let ok = false; if (P.length) { for (const id of [...P]) ok = game.act(G, id, a) === true || ok; if (!ok) P.forEach(id => game.skip(G, id)), ok = true; } else for (const p of S.order) if (game.act(G, p.id, a) === true) { ok = true; break; } S.nx = null; if (ok) { S.mv = { n: Date.now() + Math.random(), i: -1, a: 'next' }; think = {}; changed(); }
+  }
   function allReady() { if (S.nx?.a && !pend().length) { const { a, ids } = S.nx; S.nx = null; game.act(S.G, ids[0], a); S.mv = { n: Date.now() + Math.random(), i: -1, a: 'next' }; } return true; }
-  const viewOf = pid => S.phase === 'play' && S.order.some(p => p.id === pid) ? { ...game.view(S.G, pid), wait: names(pend()), mine: pend().includes(pid), ppl: S.order.map(p => p.name), mi: S.order.findIndex(p => p.id === pid), ...(resting() ? { nxAll: [!!S.nx?.ids.includes(pid), here().length - pend().length, here().length] } : {}) } : null;
+  /* 플레이 보조: 켠 사람에게만 추천을 함께 보냄. 같은 상태에서는 한 번만 셈 */
+  const hpOn = pid => !document.body.classList.contains('how') && (S.local || pid === me.id ? HELP.on() : !!S.hps?.includes(pid)); let HPC = {}, HPM = {};
+  const hpOf = pid => { if (!hpOn(pid) || isCom(pid) || resting() || !pend().includes(pid)) return {}; const k = S.n + '|' + S.G.stage + (S.G.n ?? ''); if (HPC[pid]?.k !== k) HPC[pid] = { k, r: HELP.make(game, S.G, pid, S.order.findIndex(p => p.id === pid), S.order.map(p => p.id), HPM[pid] ||= {}) }; return HPC[pid].r ? { hp: HPC[pid].r } : {}; };
+  const viewOf = pid => S.phase === 'play' && S.order.some(p => p.id === pid) ? { ...game.view(S.G, pid), wait: names(pend()), mine: pend().includes(pid), ppl: S.order.map(p => p.name), ...hpOf(pid), mi: S.order.findIndex(p => p.id === pid), ...(resting() ? { nxAll: [!!S.nx?.ids.includes(pid), here().length - pend().length, here().length] } : {}) } : null;
   const sendTo = p => net?.send({ t: 'v', to: p.id, n: S.n, room: roomInfo(), V: viewOf(p.id), left: timeLeft(), ack: S.acks[p.id] || 0, note: S.notes[p.id] || null });
   function push() { if (!S?.host || !net) return; sentAt = Date.now(); S.players.forEach(p => p.id !== me.id && !isCom(p.id) && sendTo(p)); }
   function changed() { S.n++; persist(); push(); draw(); }
@@ -108,6 +108,7 @@ function playGame(game) {
         const base = cut(m.name, 8) || '친구'; let name = base, n = 2; while (S.players.some(p => p.name === name)) name = base + n++;
         const was = S.order.find(p => p.id === m.id); S.players.push({ id: m.id, name: was?.name || name }); ch = true;
       }
+      if (!!m.hp !== !!S.hps?.includes(m.id)) { S.hps = [...(S.hps || []).filter(x => x !== m.id), ...(m.hp ? [m.id] : [])]; const p = S.players.find(p => p.id === m.id); if (p && S.phase === 'play') sendTo(p); }
       for (const x of Array.isArray(m.acts) ? m.acts : []) if (x.n > (S.acks[m.id] || 0)) { S.acks[m.id] = x.n; doAct(m.id, x.a); ch = true; }
       if (ch) changed(); else if (m.n !== S.n) { const p = S.players.find(p => p.id === m.id); p ? sendTo(p) : net.send({ t: 'no', to: m.id, out: S.out.includes(m.id) }); }
     } else if (m.to && m.to !== me.id) return;
@@ -119,7 +120,7 @@ function playGame(game) {
     } else if (m.t === 'no') leave(m.out ? '방장이 방에서 내보냈어요.' : '방이 가득 찼어요.');
     else if (m.t === 'end') leave('방장이 방을 닫았어요.');
   }
-  const hello = () => net?.send({ t: 'hi', id: me.id, name: me.name, n: S.room ? S.n : -1, acts: S.q });
+  const hello = () => net?.send({ t: 'hi', id: me.id, name: me.name, n: S.room ? S.n : -1, acts: S.q, hp: HELP.on() ? 1 : 0 });
   function send(a, as) {
     if (S.host) { if (doAct(as || (S.local ? S.cur : me.id), a)) changed(); }
     else { S.seq = (S.seq || 0) + 1; S.q.push({ n: Date.now() * 10 + S.seq % 10, a }); persist(); hello(); }
@@ -143,7 +144,7 @@ function playGame(game) {
   function bots() {
     if (!S?.host || S.phase !== 'play' || paused || busy || !comOn() || Date.now() < Math.max(BG.holdT || 0, S.G?.hold || 0) || document.getElementById('how')) return; const brain = window.BOT?.[game.key], now = Date.now(), k = fast ? .35 : 1; if (!brain) return;
     if (resting()) { const L = pend().filter(isCom); if (L.length && !think.rest) think.rest = now + 700 * k; else if (L.length && now > think.rest) { think = {}; L.forEach(id => ready(id)); changed(); } return; } delete think.rest;
-    if (seenN !== S.n) { seenN = S.n; if (brain.see) S.order.forEach((p, i) => isCom(p.id) && (B.as(p, p.id), brain.see(S.G, i, S.bm[p.id] ||= {}))); }
+    if (seenN !== S.n) { seenN = S.n; if (brain.see) S.order.forEach((p, i) => isCom(p.id) ? (B.as(p, p.id), brain.see(S.G, i, S.bm[p.id] ||= {})) : hpOn(p.id) && (B.as({ lv: 5, sk: 12 }, 'help'), brain.see(S.G, i, HPM[p.id] ||= {}))); }
     const L = (brain.live?.(S.G) ? S.order.map(p => p.id) : pend()).filter(isCom); for (const id in think) if (!L.includes(id)) delete think[id];
     for (const id of shuffle(L)) {
       const i = S.order.findIndex(p => p.id === id); if (!(id in think)) { B.as(S.order[i], id); think[id] = now + (brain.delay ? brain.delay(S.G, i) : 900 + Math.random() * 900) * k * (brain.live?.(S.G) ? 1 : B.pace(brain)); }
@@ -238,9 +239,9 @@ function playGame(game) {
   function toast(t) { let e = $('#toast'); if (!e) { e = document.createElement('p'); e.id = 'toast'; e.role = 'alert'; e.className = 'surf'; document.body.append(e); } e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, 3200); }
   function scoreBar(V) {
     const s = V?.score; foot.hidden = SIM || !s;
-    if (SIM) { if (S.host) toParent({ sim: 'score', s: s || null }); } else if (s) foot.innerHTML = scoreHtml(s, V.ppl);
+    if (SIM) { if (S.host) toParent({ sim: 'score', s: s || null }); } else if (s) foot.innerHTML = scoreHtml(s);
   }
-  const scoreHtml = (s, P) => { if (P && RING.test(game.key)) s = { ...s, each: (s.each || []).filter(([a]) => !P.includes(a)) }; return scoreHtml0(s); }, scoreHtml0 = s => `<b>${esc(s.label)}${s.total == null ? '' : ` <span class="score">${esc(s.total)}</span>`}</b><span class="each">${(s.each || []).map(([a, b]) => `<span>${esc(a)} ${esc(b)}</span>`).join('')}</span>`;
+  const scoreHtml = s => `<b>${esc(s.label)}${s.total == null ? '' : ` <span class="score">${esc(s.total)}</span>`}</b><span class="each">${(s.each || []).map(([a, b]) => `<span>${esc(a)} ${esc(b)}</span>`).join('')}</span>`;
   function pad(box, key, o = {}) {                // 그림판. o.one: 한 획만, o.base: 먼저 그려진 것, o.color
     const ink = S.pads[key] ||= [], cv = document.createElement('canvas'); box.append(cv); let cur = null, pid = null, pen = 9, col = o.color || '#16233d';
     const all = () => [...(o.base || []), ...ink], paint = () => paintInk(cv, all());
@@ -288,25 +289,15 @@ function playGame(game) {
     const foc = document.activeElement?.id, top = same ? app.scrollTop : 0; last = sig; app.dataset.k = who + '|' + (V.k ?? '');
     const others = V.quiet && !V.nxAll ? [] : V.wait.filter(x => !(V.mine && V.wait.length === 1));
     const mv = (S.host ? S.mv : S.room.mv) || null, MI = S.order?.length ? S.order.findIndex(p => p.id === who) : V.me ?? 0, ev = mv && mv.n !== mvSeen ? mv : null; mvSeen = mv?.n || 0; if (app.querySelector('.g')) MOTION.before(app, V.me ?? MI);
-    if (!(V.over && game.keepEnd && app.querySelector('.g'))) app.innerHTML = `<div class="g">${ring(game.key, V, game.html(V, api))}${V.over ? game.noFin ? overHtml() : '' : others.length && !S.local ? `<div class="wait"><span>기다리는 사람: ${others.map(esc).join(', ')}</span>${S.host && !S.vs && pend().some(id => id !== me.id && !isCom(id)) ? '<button class="txt" id="skip">응답이 없으면 건너뛰기</button>' : ''}</div>` : ''}</div>`;
+    if (!(V.over && game.keepEnd && app.querySelector('.g'))) app.innerHTML = `<div class="g">${game.html(V, api)}${V.over ? game.noFin ? overHtml() : '' : others.length && !S.local ? `<div class="wait"><span>기다리는 사람: ${others.map(esc).join(', ')}</span>${S.host && !S.vs && pend().some(id => id !== me.id && !isCom(id)) ? '<button class="txt" id="skip">응답이 없으면 건너뛰기</button>' : ''}</div>` : ''}</div>`;
     for (const id in kept) { const i = document.getElementById(id); if (i && !i.value) i.value = kept[id]; }
     game.wire?.(app, V, api);
-    if (V.nxAll) { const b = $(`#next, [data-a*='"do":"next"']`), [did, k, n] = V.nxAll; if (b) { b.disabled = did; b.textContent = `${did ? '눌렀어요' : b.textContent} (${k}/${n}명)`; b.insertAdjacentHTML('afterend', '<p class="mute">모두 눌러야 넘어가요.</p>'); } }
-    if (V.over && !game.noFin) { app.querySelectorAll('.g button,.g input,.g textarea').forEach(b => b.disabled = true); if (V.endV) { const h = app.querySelector('.tb-h'); if (h) h.innerHTML = '<h2>게임이 끝났어요</h2>'; } } MOTION.steady(app, V.over && !V.endV ? '' : who); fitGame(); app.scrollTop = top; if (same && foc && kept[foc] !== undefined) document.getElementById(foc)?.focus({ preventScroll: true });
+    if (V.nxAll) { const b = $(`#next, [data-a*='"do":"next"']`), [did, k, n] = V.nxAll; if (b) { b.disabled = did; b.textContent = `${did ? '눌렀어요' : b.textContent} (${k}/${n}명)`; b.insertAdjacentHTML('afterend', '<p class="mute" data-rest>모두 누르면 넘어가요.</p>'); } }
+    if (V.over && !game.noFin) { app.querySelectorAll('.g button,.g input,.g textarea').forEach(b => b.disabled = true); if (V.endV) { const h = app.querySelector('.tb-h'); if (h) h.innerHTML = '<h2>게임이 끝났어요</h2>'; } } HELP.show(app, V, game.key); FRAME(app, { key: game.key, n: V.ppl?.length || V.P?.length, mode: V.mode ?? V.pl }); app.scrollTop = top; if (same && foc && kept[foc] !== undefined) document.getElementById(foc)?.focus({ preventScroll: true });
     if ($('#again')) { $('#again').onclick = start; $('#lob').onclick = toLobby; }
     if ($('#skip')) $('#skip').onclick = async () => { const rest = resting(), rn = S.nx?.a ? JSON.stringify(S.nx.a) : '', P = pend().filter(id => id !== me.id && !isCom(id)); if (P.length && await BG.confirm('건너뛸까요?', `${names(P).join(', ')} 님의 차례를 넘겨요.`, '건너뛰기')) { if (rest !== resting() || rest && rn && S.nx?.a && rn !== JSON.stringify(S.nx.a)) return; P.forEach(id => { if (rest) resting() && ready(id); else if (game.pending(S.G).includes(id)) game.skip(S.G, id); }); changed(); } };
     const took = MOTION.after(app, { key: who, me: V.me ?? MI, game: game.key, ev, snd: (S.host ? S.snd : S.room.snd)?.s?.[0], turn: V.t, to: V.to, own: V.own });
     fin(V, took); clock();
-  }
-  /* 판이 화면보다 길면 한 화면에 들어오게 줄임. 한 게임 안에서는 다시 커지지 않고, 줄인 크기는 기억해 두어 다음에는 처음부터 같은 크기로 보임 */
-  /* 미리 재어 둔 크기(%): 폰 세로, 태블릿 가로, 태블릿 세로 */
-  const FITS = { blitz: [74, 76, 100], chameleon: [74, 96, 88], chickenchacha: [90, 78, 94], citadels: [74, 64, 92], cockroach: [74, 76, 98], codenames: [84, 100, 100], crossing: [88, 88, 92], dalmuti: [86, 94, 98], decrypto: [74, 82, 88], deepsea: [86, 76, 100], dominion: [74, 68, 96], eraser: [74, 100, 100], fakeartist: [96, 78, 100], fivesec: [84, 84, 88], flip7: [74, 92, 94], forsale: [84, 100, 90], grabmic: [86, 78, 100], hanabi: [74, 76, 92], jinxo: [86, 90, 100], justone: [98, 98, 98], lasvegas: [74, 90, 94], mahe: [74, 74, 82], owlsecret: [74, 70, 82], parade: [74, 86, 98], pit: [86, 100, 100], raon: [96, 100, 100], raonline: [74, 88, 92], rummikub: [78, 94, 98], saboteur: [74, 74, 94], schoolclue: [74, 84, 92], scout: [78, 82, 94], semcalc: [84, 88, 92], semcoaster: [88, 96, 98], semcode1: [88, 98, 100], semcode2: [90, 98, 100], semfrac: [88, 88, 92], semfun: [88, 88, 92], sempizza: [74, 80, 94], semsled: [74, 76, 78], semtennis: [74, 92, 94], skull: [88, 82, 86], skullking: [82, 82, 88], soclover: [74, 70, 82], spacecrew: [78, 84, 92], splendor: [74, 94, 94], starletter: [74, 84, 100], streamsmetro: [94, 82, 100], sweetspicy: [74, 84, 98], themind: [88, 94, 100], tichu: [74, 78, 94], tikitopple: [74, 64, 82], trifacta: [78, 84, 94], wavelength: [82, 72, 98] };
-  let FT = { k: '', s: 1 };
-  function fitGame() {
-    const g = app.firstElementChild; if (!g?.matches('.g') || g.querySelector('.nt-t')) return; const W = app.clientWidth, H = app.clientHeight, kind = W < 560 ? 'p' : W > H ? 'l' : 't', low = kind === 'p' ? .74 : .64, key = [game.key, kind, S.order?.length || S.players?.length || 0, Math.round(W / 40), Math.round(H / 40)].join('-');
-    if (FT.k !== key) { const M = BG.load('bg.fit', {}); FT = { k: key, s: M[key] || Math.max(low, Math.min(1, ((FITS[game.key]?.['plt'.indexOf(kind)] || 0) / 100) || 1)) }; }
-    const set = s => { g.style.cssText = s > .985 ? '' : `flex:none;align-self:flex-start;width:${W / s}px;max-width:none;transform-origin:0 0;transform:scale(${s})`; g.style.marginBottom = s > .985 ? '' : g.offsetHeight * (s - 1) + 'px'; };
-    set(FT.s); for (let q = 0; q < 3 && FT.s > low && app.scrollHeight > H + 3; q++) { FT.s = Math.max(low, Math.floor(FT.s * Math.max(.8, H / app.scrollHeight) * 50) / 50 - (q ? .02 : 0)); set(FT.s); if (q === 2 || app.scrollHeight <= H + 3 || FT.s <= low) { const M = BG.load('bg.fit', {}); M[key] = FT.s; BG.save('bg.fit', M); } }
   }
   /* 끝나면 판 위에 축하 화면을 겹침. V.fin이 없으면 제목과 순위로 만듦 */
   function fin(V, took = 0) {
@@ -314,13 +305,13 @@ function playGame(game) {
   }
   const overHtml = () => S.host ? `<button class="btn go wide" id="again">한 판 더</button><button class="btn sub wide" id="lob">${S.local || S.vs ? '설정으로' : '대기실로 (순서·설정 바꾸기)'}</button>` : '<p class="mute">방장이 다음 판을 시작하면 자동으로 넘어가요.</p>';
   function clock() {                              // 시간 표시: 화면 안의 [data-clock]
-    const e = $('[data-clock]'); if (e) { const s = until ? Math.ceil(Math.max(0, until - Date.now()) / 1000) : null; e.textContent = s == null ? '' : s; e.classList.toggle('hot', s != null && s <= 5); }
+    const e = $('[data-clock]'); if (e) { const s = until ? Math.ceil(Math.max(0, until - Date.now()) / 1000) : null; e.textContent = s == null ? '' : s; e.classList.toggle('hot', s != null && s <= 5); } const q = $('[data-rest]'); if (q && !S?.setup) { const k = app.dataset.k; if (clock.k !== k) { clock.k = k; clock.t = Date.now(); } const n = Math.max(0, REST - Math.floor((Date.now() - clock.t) / 1000)); q.textContent = `모두 누르면 넘어가요. ${Math.min(30, n)}초 뒤에는 저절로 넘어가요.`; }
   }
   let lt = Date.now();
   setInterval(() => {
     const now = Date.now(), dt = now - lt; lt = now;
     if (paused && until) { until += dt; if (S?.host && S.G?.until) S.G.until += dt; }
-    if (!S || S.local || S.setup) return; clock();
+    if (paused) { rs.t += dt; clock.t = (clock.t || now) + dt; } if (S?.host && !S.setup && !busy && !document.getElementById('how')) rest30(now); if (!S || S.setup) return; if (S.local) return clock(); clock();
     const V = S.host ? (S.phase === 'play' ? 1 : 0) : S.V;
     if (V && until && now >= until && !expired && !paused) { expired = true; const x = S.host ? viewOf(me.id) : S.V; if (x) game.expire?.(x, { send, padInk: k => S.pads[k] || [], me: me.id }); }
     if (S.host && S.phase === 'play' && S.G.until && !paused && now >= S.G.until + 2500) { S.G.until = 0; expired = false; game.timeout?.(S.G); changed(); }
@@ -367,7 +358,7 @@ function playGame(game) {
         BG.applyDesign(m.design); me = m.me; net = { send: x => toParent({ sim: 'net', m: x }), close() { } }; links = 1;
         S = m.host ? hostState({ code: 'SIM', players: m.players, cfg: m.cfg }) : { code: 'SIM', host: false, n: -1, room: null, V: null, q: [], pads: {} };
         if (m.host) start(); else { draw(); beat = setInterval(hello, 3000); }
-      } else if (!S) return; else if (m?.sim === 'net') onMsg(m.m); else if (m?.sim === 'pause') paused = m.on;
+      } else if (!S) return; else if (m?.sim === 'net') onMsg(m.m); else if (m?.sim === 'pause') paused = m.on; else if (m?.sim === 'help') { HPC = {}; last = ''; if (!S.host) hello(); draw(); }
     });
     toParent({ sim: 'ready' });
   }
@@ -379,6 +370,7 @@ function playGame(game) {
   if (!SIM) {
     const spk = () => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4.500V4.500L8 9z" fill="currentColor"/>${SND.on() ? '<path d="M16 8.500q3 3.500 0 7M18.500 6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' : '<path d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/>'}</svg>`, b = (id, h, l) => { const x = document.createElement('button'); x.id = id; x.className = 'bic'; x.innerHTML = h; x.setAttribute('aria-label', l); $('#net').before(x); return x; };
     if (window.HOWTO?.has(game)) { const h = b('howb', '설명', '게임 설명 보기'); h.onclick = () => HOWTO.open(game); }
+    { const q = b('hlpb', '도움', '플레이 보조 켜고 끄기'), f = () => q.setAttribute('aria-pressed', HELP.on()); f(); q.onclick = () => { BG.save('bg.help', !HELP.on()); f(); toast(HELP.on() ? '플레이 보조를 켰어요. 추천과 전략을 알려 줘요.' : '플레이 보조를 껐어요.'); HPC = {}; last = ''; document.querySelectorAll('iframe[id^=sim]').forEach(x => x.contentWindow?.postMessage({ sim: 'help' }, '*')); if (!S?.host) hello(); draw(); }; }
     if (window.SOUNDS?.[game.key] !== undefined || typeof SOUNDS !== 'undefined' && game.key in SOUNDS) { const v = b('sndb', spk(), '소리 켜고 끄기'); v.onclick = () => { SND.toggle(); v.innerHTML = spk(); last = ''; draw(); }; }
   }
   $('#out').onclick = askLeave;

@@ -1,8 +1,8 @@
 /* 포세일: 집을 싸게 사서 비싸게 팔기 */
 {
-const lot = G => { G.lot = G.deck.splice(0, G.N).sort((a, b) => a - b); G.bid = 0; G.D.forEach(d => { d.bid = 0; d.out = false; }); G.stage = 'buy'; };
-const sell = G => { G.pay = G.cash.splice(0, G.N).sort((a, b) => a - b); G.D.forEach(d => d.put = 0); G.stage = 'sell'; };
-function got(G, i, half) { const d = G.D[i], x = G.lot.shift(), p = half ? Math.ceil(d.bid / 2) : d.bid; d.c -= p; d.h.push(x); d.h.sort((a, b) => a - b); d.out = true; K.say(G, `${K.nm(G, i)} 님이 ${p}천 원을 내고 ${x}번 집을 샀어요.`); }
+const lot = G => { G.lot = G.deck.splice(0, G.N).sort((a, b) => a - b); G.lot0 = [...G.lot]; G.who = {}; G.bid = 0; G.D.forEach(d => { d.bid = 0; d.out = false; }); G.stage = 'buy'; };
+const sell = G => { G.pay = G.cash.splice(0, G.N).sort((a, b) => a - b); G.D.forEach(d => d.put = 0); G.sold = null; G.seat = shuffle(K.range(0, G.N - 1)); G.stage = 'sell'; };   // seat = 엎어 놓을 무작위 자리
+function got(G, i, half) { const d = G.D[i], x = G.lot.shift(), p = half ? Math.ceil(d.bid / 2) : d.bid; d.c -= p; G.who[x] = [i, p]; d.h.push(x); d.h.sort((a, b) => a - b); d.out = true; K.say(G, `${K.nm(G, i)} 님이 ${p}천 원을 내고 ${x}번 집을 샀어요.`); }
 /* 집 그림: 1번 종이 상자부터 30번 우주 정거장까지, 번호가 클수록 점점 근사해짐 */
 const SKY = ['#cfe3ee', '#bfe0f4', '#ffe1b8', '#f7c6b0', '#c9b9ea', '#28305e'];
 const win = (x, y, w = 9, h = 11, c = '#ffe58a') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="#0003"/>`;
@@ -26,7 +26,7 @@ const house = (n, o = {}) => { const T = o.s ? 'button' : 'span', sk = SKY[Math.
 const hback = '<span class="fs-h back"><svg viewBox="0 0 100 132"><rect x="1.500" y="1.500" width="97" height="129" rx="9" fill="#b9402f" stroke="#fff" stroke-width="4"/><path d="M24 74l26-24 26 24M32 70v26h36V70" fill="none" stroke="#ffe7c2" stroke-width="6" stroke-linejoin="round"/></svg></span>';
 const check = x => `<span class="fs-k ${x ? '' : 'no'}" role="img" aria-label="${x ? `수표 ${x}천 원` : '꽝 수표'}"><small>수표</small><b>${x || '꽝'}</b>${x ? '<small>천 원</small>' : ''}</span>`;
 const coin = n => `<span class="fs-c" aria-hidden="true">${K.times(Math.min(6, n), k => `<i style="margin-left:${k ? -9 : 0}px"></i>`).join('')}</span>`;
-document.body.classList.add('b-forsale');
+document.body.classList.add('b-forsale'); let LASTST = '';
 kit({
   key: 'forsale', title: '포세일', min: 3, max: 6,
   rules: ['1번부터 30번까지 집이 있어요. 번호가 클수록 좋은 집이에요.', '1단계 사기: 집이 사람 수만큼 나와요. 차례대로 더 큰 돈을 부르거나 포기해요.', '포기하면 남은 집 중 가장 낮은 번호를 받고, 부른 돈의 절반(반올림)만 내요. 끝까지 남은 사람은 부른 돈을 모두 내고 가장 좋은 집을 받아요.', '집을 모두 사면 2단계 팔기: 수표가 사람 수만큼 나와요. 모두 집을 한 채씩 몰래 골라 동시에 내요.', '높은 번호 집을 낸 사람부터 큰 수표를 받아요.', '수표와 남은 돈을 더해 가장 부자인 사람이 이겨요. 단위는 천 원이에요.'],
@@ -37,21 +37,35 @@ kit({
   act(G, i, a) {
     const d = G.D[i];
     if (G.stage === 'buy' && a.do === 'bid') { if (!(Number.isInteger(a.n) && a.n > G.bid && a.n <= d.c)) return false; d.bid = G.bid = a.n; G.t = K.next(G, i, j => !G.D[j].out); return true; }
-    if (G.stage === 'buy' && a.do === 'pass') { got(G, i, true); const L = G.D.flatMap((x, j) => x.out ? [] : [j]); if (L.length === 1) { G.own = { l: `${G.lot[0]}번 집`, i: L[0], n: G.n + 1 }; got(G, L[0], false); G.t = L[0]; G.stage = 'end'; } else G.t = K.next(G, i, j => !G.D[j].out); return true; }
-    if (G.stage === 'sell' && a.do === 'put' && d.h.includes(a.x)) { d.put = a.x; d.h.splice(d.h.indexOf(a.x), 1); if (G.D.every(x => x.put)) { G.sold = G.D.map((x, j) => [j, x.put]).sort((p, q) => p[1] - q[1]).map(([j, x], k) => { G.D[j].m.push(G.pay[k]); return [j, x, G.pay[k]]; }).reverse(); G.stage = 'end'; } return true; }
+    if (G.stage === 'buy' && a.do === 'pass') { got(G, i, true); const L = G.D.flatMap((x, j) => x.out ? [] : [j]); if (L.length === 1) { got(G, L[0], false); G.t = L[0]; G.stage = 'end'; } else G.t = K.next(G, i, j => !G.D[j].out); return true; }
+    if (G.stage === 'sell' && a.do === 'put' && d.h.includes(a.x)) { d.put = a.x; d.h.splice(d.h.indexOf(a.x), 1); if (G.D.every(x => x.put)) { G.sold = G.D.map((x, j) => [j, x.put]).sort((p, q) => p[1] - q[1]).map(([j, x], k) => { G.D[j].m.push(G.pay[k]); return [j, x, G.pay[k]]; }); G.hold = Date.now() + 5600; G.stage = 'end'; } return true; }
   },
-  view: (G, i) => ({ tot: G.stage === 'over' ? G.D.map(d => d.c + K.sum(d.m)) : null, lot: G.lot, bid: G.bid, D: G.D.map(d => [d.bid, d.out, d.h.length + (d.put ? 1 : 0), !!d.put]), c: G.D[i].c, h: G.D[i].h, m: G.D[i].m, put: G.D[i].put, pay: G.pay, sold: G.stage !== 'buy' && G.sold, left: G.deck.length, ph: G.pay ? 2 : 1, sim: G.stage === 'sell', own: G.own?.n === G.n ? { [G.own.l]: G.own.i } : null, go: G.deck.length ? '다음 집들' : G.cash.length ? '집 팔기' : '최종 결과 보기' }),
+  view: (G, i) => ({ tot: G.stage === 'over' ? G.D.map(d => d.c + K.sum(d.m)) : null, lot: G.lot, bid: G.bid, D: G.D.map(d => [d.bid, d.out, d.h.length + (d.put ? 1 : 0), !!d.put]), c: G.D[i].c, h: G.D[i].h, ms: G.D.map((d, j) => G.stage === 'end' || j === i ? d.m : d.m.map(() => 1)), put: G.D[i].put, pay: G.pay, sold: G.stage !== 'buy' && G.sold, left: G.deck.length, ph: G.pay ? 2 : 1, sim: G.stage === 'sell', lot0: G.lot0 || G.lot, who: G.who || {}, seat: G.seat || K.range(0, G.N - 1), first: G.t, go: G.deck.length ? '다음 집들' : G.cash.length ? '집 팔기' : '최종 결과 보기' }),
   html(V, u) {
-    const m = u.m, st = V.stage, buy = V.ph === 1, n = Math.max(V.bid + 1, m.n || 0);
-    const seat = (i, me) => { const [bid, out, k, put] = V.D[i], so = V.sold && V.sold.find(x => x[0] === i); return [me && !V.over ? `<em>${V.c}천 원</em>` : V.over ? `<em>${V.tot[i]}천 원</em>` : '', (buy && !V.over ? `<div class="fs-bid">${out ? `<span class="mini">집을 받았어요</span>` : bid ? `${coin(bid)}<b>${bid}천 원 부름</b>` : '<span class="mini">아직 안 불렀어요</span>'}</div>` : '') + (V.over ? '' : `<div class="fs-hd">${me && !u.local ? V.stage === 'sell' && !V.put ? '' : V.h.map(x => house(x, { k: 'sm' })).join('') : K.times(k, () => hback).join('')}${!buy && put && st === 'sell' ? '<b class="fs-in">냈어요</b>' : ''}</div>`) + (so && st === 'end' && !buy ? `<div class="fs-so">${house(so[1])}<i>→</i>${check(so[2])}</div>` : '') + (me && V.m.length && !V.over ? `<div class="fs-ck">${V.m.map(check).join('')}</div>` : '')]; };
-    const left = !V.left ? '' : u.pile(V.left, buy ? hback : '<span class="fs-k back">수표</span>', { t: buy ? '집 더미' : '수표 더미' });
+    const m = u.m, st = V.stage, buy = V.ph === 1, end = st === 'end', n = Math.max(V.bid + 1, m.n || 0), N = V.P.length, me = V.me;
+    const seat = (i, my) => { const [, , k] = V.D[i], pays = V.ms[i]; return [my && !V.over ? `<em>내 돈 ${V.c}천 원</em>` : V.over ? `<em>${V.tot[i]}천 원</em>` : '', V.over ? '' : `<div class="fs-hd">${my && !u.local ? st === 'sell' && !V.put ? '' : V.h.map(x => house(x, { k: 'sm' })).join('') : K.times(k, () => hback).join('')}</div>${buy ? '' : `<div class="fs-ck">${my ? pays.map(check).join('') : `<small>수표 ${pays.length}장</small>`}</div>`}`]; };
+    /* 한 줄에 사람 수만큼의 칸. 사기: 집 아래에 그 집을 사게 될 사람과 값. 팔기: 수표 아래에 집, 그 아래에 받을 사람 */
+    const col = (a, b, k = '') => `<div class="fs-col ${k}">${a}${b}</div>`, tag = (i, t, k = '') => `<div class="fs-tag ${k} ${i === me && !u.local ? 'my' : ''}" ${i == null ? '' : `data-fl="n${i}"`}>${i == null ? '' : `<b>${u.nm(i)}</b><span>${t}</span>`}</div>`;
     let mid = '', act = '';
     if (V.over) mid = '';
-    else if (buy) { mid = `<div class="fs-row">${left}${V.lot.map((x, k) => house(x, { k: st === 'buy' && !k ? 'low' : '' })).join('')}</div>` + (st === 'end' ? u.msg('집이 모두 팔렸어요') : u.msg(u.mineT(), `지금 가장 큰 값은 <b>${V.bid}천 원</b>이에요. 포기하면 ${V.lot[0]}번 집을 받고 부른 돈의 절반을 내요.`));
-      if (V.mine && st === 'buy') act = `<div class="fs-a">${n <= V.c ? `<div class="kr">${u.sel('−', { n: n - 1 }, false, { dis: n <= V.bid + 1 })}${u.btn(`${n}천 원 부르기`, { do: 'bid', n }, { k: '' })}${u.sel('+', { n: n + 1 }, false, { dis: n >= V.c })}</div>` : '<p>더 부를 돈이 없어요.</p>'}${u.btn(`포기하고 ${V.lot[0]}번 받기`, { do: 'pass' })}</div>`; }
-    else { mid = `<div class="fs-row">${left}${st === 'end' ? '' : V.pay.map(check).join('')}</div>` + (st === 'end' ? u.msg('모두 집을 팔았어요', '높은 번호의 집을 낸 사람부터 큰 수표를 받았어요.') : u.msg(V.put ? '집을 냈어요' : '팔 집을 한 채 골라요', V.put ? '모두 내면 한꺼번에 뒤집어요.' : '높은 번호의 집일수록 큰 수표를 받아요.'));
-      if (st === 'sell' && !V.put) act = `<div class="fs-row pick">${V.h.map(x => house(x, { s: { x: m.x === x ? null : x }, on: m.x === x })).join('')}</div>${u.btn('이 집 팔기', { do: 'put', x: m.x }, { k: 'go wide', dis: m.x == null })}`; else if (st === 'sell') act = `<div class="fs-row">${house(V.put)}</div>`; }
+    else if (buy) {
+      /* 아직 겨루는 사람은 부른 값이 낮은 차례로 남은 집의 왼쪽부터. 같은 값(아직 안 부름)은 앉은 차례 */
+      const live = K.range(0, N - 1).filter(i => !V.D[i][1]).sort((a, b) => V.D[a][0] - V.D[b][0] || a - b), rest = V.lot0.filter(x => !V.who[x]);
+      mid = `<div class="fs-line" style="--n:${N}">${V.lot0.map(x => { const w = V.who[x], i = w ? w[0] : live[rest.indexOf(x)], b = w ? w[1] : V.D[i]?.[0]; return col(house(x, { k: w ? 'sold' : st === 'buy' && x === V.lot[0] ? 'low' : '' }), tag(i, w ? `${b}천 원에 샀어요` : b ? `${b}천 원 부름` : '아직 안 불렀어요', w ? 'done' : b && b === V.bid ? 'top' : ''), w ? 'got' : ''); }).join('')}</div>` + (end ? u.msg('집이 모두 팔렸어요', '집 아래의 사람이 그 집을 샀어요.') : u.msg(u.mineT(), `지금 가장 큰 값은 <b>${V.bid}천 원</b>. 이름은 지금 부른 값으로 사게 될 집 아래에 있어요.`));
+      if (V.mine && st === 'buy') { const half = Math.ceil(V.D[me][0] / 2); act = `<div class="fs-a">${n <= V.c ? `<div class="kr">${u.sel('−', { n: n - 1 }, false, { dis: n <= V.bid + 1 })}${u.btn(`${n}천 원 부르기`, { do: 'bid', n }, { k: '' })}${u.sel('+', { n: n + 1 }, false, { dis: n >= V.c })}</div>` : '<p>더 부를 돈이 없어요.</p>'}${u.btn(`포기하고 ${V.lot[0]}번 집 받기 (${half}천 원 내기)`, { do: 'pass' })}</div>`; }
+    } else {
+      const so = end && V.sold;
+      mid = `<div class="fs-line sell ${end ? 'open' : ''}" style="--n:${N}">${V.pay.map((c, k) => { const q = so && so[k], at = V.seat.indexOf(k); return col(check(c), q ? `<div class="fs-hs" data-from="${V.seat[q[0]]}" data-to="${k}">${house(q[1])}</div>${tag(q[0], `${c || 0}천 원`, 'done')}` : `<div class="fs-hs">${V.D[at][3] ? hback : '<span class="fs-e"></span>'}</div>${tag(null)}`); }).join('')}</div>` + (end ? u.msg('높은 집이 큰 수표를 받아요!', '집을 번호 순서로 옮겨 수표와 짝을 맞췄어요. 수표는 집 주인이 가져가요.') : u.msg(V.put ? '집을 냈어요' : '팔 집을 한 채 골라요', V.put ? '모두 내면 한꺼번에 뒤집어요.' : '높은 번호의 집일수록 큰 수표를 받아요.'));
+      if (st === 'sell' && !V.put) act = `<div class="fs-row pick">${V.h.map(x => house(x, { s: { x: m.x === x ? null : x }, on: m.x === x })).join('')}</div>${u.btn('이 집 팔기', { do: 'put', x: m.x }, { k: 'go wide', dis: m.x == null })}`; else if (st === 'sell') act = `<div class="fs-row">${house(V.put)}<p>내가 낸 집이에요. 다른 사람에게는 보이지 않아요.</p></div>`;
+    }
     return u.table({ k: 'fs', seat, mid, act, now: st === 'buy' ? [V.t] : [] });
+  },
+  /* 팔기 공개: 엎어 놓은 자리에서 뒤집고 → 수표와 짝이 맞게 옮기고 → 수표가 주인에게 감 */
+  after(el, V) {
+    const was = LASTST; LASTST = V.stage + V.ph; if (V.stage !== 'end' || V.ph !== 2 || was !== 'sell2' || matchMedia('(prefers-reduced-motion:reduce)').matches) return; const C = [...el.querySelectorAll('.fs-col')], H = [...el.querySelectorAll('.fs-hs')], z = el.querySelector('.g')?.getBoundingClientRect().width / el.querySelector('.g')?.offsetWidth || 1, x = k => C[k].getBoundingClientRect().left; BG.holdT = Math.max(BG.holdT || 0, Date.now() + 5200);
+    H.forEach((h, k) => { const dx = (x(+h.dataset.from) - x(k)) / z, o = { duration: 2600, fill: 'backwards', easing: 'ease-in-out' }; h.animate([{ transform: `translateX(${dx}px)` }, { transform: `translateX(${dx}px)`, offset: .58 }, { transform: 'none' }], o); h.firstElementChild.animate([{ transform: 'rotateY(180deg)', filter: 'brightness(.25)' }, { transform: 'rotateY(90deg)', filter: 'brightness(.4)', offset: .16 }, { transform: 'none', filter: 'none', offset: .3 }, { transform: 'none' }], { duration: 2600, fill: 'backwards' }); });
+    el.querySelectorAll('.fs-line .fs-tag').forEach(t => t.animate([{ opacity: 0 }, { opacity: 0, offset: .9 }, { opacity: 1 }], { duration: 2700, fill: 'backwards' })); SND.play('card', 0, 60); setTimeout(() => SND.play('whoosh', 0, 60), 1500);
+    V.sold.forEach(([i], k) => { const c = C[k].querySelector('.fs-k'), s = el.querySelector(`.tb-s[data-p="${i}"]`); if (!c || !s) return; const a = c.getBoundingClientRect(), b = s.getBoundingClientRect(), g = c.cloneNode(true), L = MOTION.layerOf(el), [x0, y0] = L.at(a.left, a.top), [x1, y1] = L.at(b.left + b.width / 2 - a.width / 2, b.top + b.height / 2 - a.height / 2); g.style.cssText = `position:absolute;left:0;top:0;width:${a.width / L.k}px;height:${a.height / L.k}px;margin:0`; L.l.append(g); g.animate([{ transform: `translate(${x0}px,${y0}px)`, opacity: 0 }, { transform: `translate(${x0}px,${y0}px)`, opacity: 1, offset: .02 }, { transform: `translate(${(x0 + x1) / 2}px,${(y0 + y1) / 2 - 20}px) scale(1.12)`, offset: .5 }, { transform: `translate(${x1}px,${y1}px)`, opacity: 1, offset: .92 }, { transform: `translate(${x1}px,${y1}px)`, opacity: 0 }], { duration: 900, delay: 3000 + k * 260, fill: 'both', easing: 'ease-in-out' }).onfinish = () => g.remove(); c.animate([{ opacity: 1 }, { opacity: .3 }], { duration: 200, delay: 3000 + k * 260, fill: 'both' }); setTimeout(() => SND.play('chip', 0, 60), 3000 + k * 260); });
   },
 });
 }

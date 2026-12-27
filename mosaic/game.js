@@ -132,6 +132,12 @@ function allNext(force) {
   const r = S.room, t = r.turn, L = t ? t.nx : r.nx; if (t ? t.stage !== 'result' : !r.over) return; if (!force && !here().every(id => L.includes(id))) return;
   if (t) { r.turn = null; openNext(); } else startRound();
 }
+/* 30초 동안 다 누르지 않으면 저절로 넘어감 */
+let restK = '', restT = 0;
+setInterval(() => {
+  const r = S?.room, t = r?.turn, q = document.querySelector('[data-rest]'), k = r?.phase === 'play' && (t ? t.stage === 'result' && t.key : r.over && 'r' + r.round) || ''; if (k !== restK) { restK = k; restT = Date.now(); } if (!k || S.practice) return;
+  const left = Math.max(0, 30 - Math.floor((Date.now() - restT) / 1000)); if (q) q.textContent = `모두 누르면 넘어가요. ${left}초 뒤에는 저절로 넘어가요.`; if (S.host && !left) { restT = Date.now(); allNext(true); changed(); }
+}, 500);
 const nextTurn = () => { S.room.turn = null; openNext(); changed(); };
 const r_over = () => S.room.over && S.room.nx.length;
 function gone(id) {                             // 나간 기기를 기다리지 않도록
@@ -538,7 +544,7 @@ function waitScreen() {
   if ($('#fs')) $('#fs').onclick = async () => { if (await BG.confirm('먼저 시작할까요?', '아직 그리는 스케치북은 준비되는 대로 맞혀요.', '시작')) { r.force = true; openNext(); changed(); } };
 }
 /* 모두가 누르는 '다음' 버튼. 연습 가운데 혼자 하는 두 방식은 한 번만 누르면 됨 */
-const nextBtn = (id, label, L) => { const n = ` (${L.length}/${here().length}명)`; return S.practice ? `<button class="btn go wide" id="${id}">${label}</button>` : L.includes(me.id) || myAct() ? `<button class="btn go wide" disabled>눌렀어요${n}</button><p class="mute">모두 눌러야 넘어가요.</p>` : `<button class="btn go wide" id="${id}">${label}${n}</button><p class="mute">모두 눌러야 넘어가요.</p>`; };
+const nextBtn = (id, label, L) => { const n = ` (${L.length}/${here().length}명)`; return S.practice ? `<button class="btn go wide" id="${id}">${label}</button>` : L.includes(me.id) || myAct() ? `<button class="btn go wide" disabled>눌렀어요${n}</button><p class="mute" data-rest>모두 누르면 넘어가요.</p>` : `<button class="btn go wide" id="${id}">${label}${n}</button><p class="mute" data-rest>모두 누르면 넘어가요.</p>`; };
 const forceBtn = L => S.host && !S.practice && L.includes(me.id) ? '<button class="txt" id="fn">응답이 없으면 넘어가기</button>' : '';
 const wireForce = () => { if ($('#fn')) $('#fn').onclick = async () => { const k = shown; if (await BG.confirm('기다리지 않고 넘어갈까요?', '아직 누르지 않은 사람이 있어요.', '넘어가기') && k === shown) { allNext(true); changed(); } }; };
 /* 맞히는 차례: 모든 기기에 같은 그림. 맞힐 사람의 기기에만 답 쓰는 칸이 나옴 */
@@ -598,12 +604,15 @@ function render() {
   // 다른 기기 소식이 와도 그리던 화면이나 쓰던 답은 다시 그리지 않음
   const t = r.turn, wait = b.stage === 'ready' && b.round === r.round;
   const key = !wait ? [b.round, b.turn, b.stage].join() : t ? [t.key, t.stage, t.voted.length, t.nx.length, !!myAct(), t.stage === 'vote' ? r.players.length : ''].join() : r.over ? 'over' + r.v + !!myAct() : 'wait' + r.v;
+  setTimeout(() => HELP.show(app, { stage: wait ? t?.stage || 'wait' : b.stage, k: key }, 'mosaic'));
   if (key === shown) return; if (t && wait && !shown.startsWith(t.key)) app.scrollTop = 0;
   shown = key; ro?.disconnect(); clearInterval(tick);
   if (wait) return t ? turnScreen() : r.over ? doneScreen() : waitScreen();
   ({ count: countScreen, draw: drawScreen, pass: passScreen })[b.stage]();
 }
 
+/* 플레이 보조 단추 */
+if (!SIM) { const q = document.createElement('button'), f = () => q.setAttribute('aria-pressed', HELP.on()); q.id = 'hlpb'; q.className = 'txt'; q.style.cssText = 'border-radius:12px;padding:0 10px;min-height:38px;text-decoration:none;font-weight:800'; q.textContent = '도움'; q.setAttribute('aria-label', '플레이 보조 켜고 끄기'); f(); q.onclick = () => { BG.save('bg.help', !HELP.on()); f(); const e = document.getElementById('hlp'); if (!HELP.on() && e) e.hidden = true; else HELP.show(app, { stage: S?.room?.turn?.stage || S?.book?.stage, k: shown }, 'mosaic'); }; $('#net').before(q); }
 /* ---------- 설명 보기 ---------- 진짜 화면을 장면마다 차려서 보여 줌 */
 const HOWG = { key: 'mosaic', title: '모자이크', panel: SIM_PAGE };
 function howFilm() {

@@ -28,9 +28,9 @@ function cross(G, i, L) {
 }
 BOT.raon = {
   race: 1,
-  delay: G => G.stage === 'make' ? 3000 + B.R(3500) : G.stage === 'cho' ? 3500 + B.R(5000) : G.stage === 'call' ? 6000 + B.R(8000) : G.stage === 'word' || G.stage === 'turn' ? 4500 + B.R(4000) : 1300 + B.R(1300),
+  delay: G => G.stage === 'free' ? B.sk(26000, 9000) * (.7 + B.r() * .6) : G.stage === 'make' ? 3000 + B.R(3500) : G.stage === 'cho' ? 3500 + B.R(5000) : G.stage === 'call' ? 6000 + B.R(8000) : G.stage === 'word' || G.stage === 'turn' ? 4500 + B.R(4000) : 1300 + B.R(1300),
   act(G, i, M, { g }) {
-    const L = g.lib, d = G.D[i], s = G.stage; if (s === 'topic') return { do: 'topic', c: B.one(G.tp) }; if (s === 'judge') return { do: 'judge', bad: G.L.flatMap((L, j) => j === i ? [] : L.flatMap((o, k) => o.dic ? [] : [[j, k]])) }; if (s === 'vote') return { do: 'v', y: G.try.W.every(o => DICT.has(o.w)) };   // 사전에 없는 말은 인정하지 않음
+    const L = g.lib, d = G.D[i], s = G.stage; if (s === 'free') { const x = B.odds(shuffle(know(L, .3)).slice(0, 40), y => 9 - Math.min(8, y.n)); return x && !d.said.some(o => o.w === x.w) && DICT.has(x.w) ? { do: 'put', w: x.w, B: x.f } : null; } if (s === 'topic') return { do: 'topic', c: B.one(G.tp) }; if (s === 'judge') return { do: 'judge', bad: G.L.flatMap((L, j) => j === i ? [] : L.flatMap((o, k) => o.dic ? [] : [[j, k]])) }; if (s === 'vote') return { do: 'v', y: G.try.W.every(o => DICT.has(o.w)) };   // 사전에 없는 말은 인정하지 않음
     if (s === 'turn') return mix(G, i, L);
     if (s === 'make') { if (M.rd !== G.rd) { M.rd = G.rd; M.S = []; M.k = 0; } if (!M.S.length) { if (M.k++ >= B.sk(1.5, 14)) return { do: 'fin' }; M.S = cross(G, i, L) || []; if (!M.S.length) return { do: 'fin' }; } return M.S.shift(); }
     if (s === 'cho') { const O = CATS[G.tc].a.filter(w => /^[가-힣]+$/.test(w) && !G.all.includes(w) && B.my('초' + w) < B.sk(.45, 1.05)).map(w => { const C = L.cho(w), a = L.take(d.J, C) ? C.length : L.take(d.J, C.slice(0, 1)) && C[0] !== C[1] ? 1 : 0; return { w, a }; }).filter(x => x.a); return O.length ? { do: 'cho', w: B.best(O, x => x.a, .6).w } : { do: 'fin' }; }

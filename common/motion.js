@@ -8,7 +8,8 @@
      data-fl="이름"  줄에서 자리를 바꾸는 것(한 칸씩)     data-turn="앞뒤"  제자리에서 뒤집는 것 */
 const MOTION = (() => {
   const RM = matchMedia('(prefers-reduced-motion:reduce)').matches, PC = '.bz-c:not(.back),.ck-c,.ct-b,.cr-g,.dl-c,.dm-c,.ds-c,.f7-c,.fs-h,.fs-k,.hb-c,.kk-c,.ll-c,.pr-c,.pt-c,.ra-cw,.rl-v,.rm-t,.sb-c,.sb-d,.sb-t,.sc-c,.sf-t,.tn-b,.sk-d,.ss-k,.sx-c,.sx-j,.tc-c,.tm-c,.sc-card,.st-t,.lv-m,.ld,.sp-b .sp-c:not(.deck)>svg,.sp-own>svg,.sp-nb>svg,.sp-n>svg,.sp-bks svg,.sp-res svg,.pz-t,.pz-c,.cc-f svg,.tf-s,.st-c b,.fv-c,.co-t b,.tt-c';
-  const OWN = { starletter: 1, skull: 1, citadels: 1, saboteur: 1 }, REFILL = { splendor: 1, streamsmetro: 1, semcoaster: 1, sempizza: 1, raonline: 1, dominion: 1 };
+  const OWN = { starletter: 1, skull: 1, citadels: 1, saboteur: 1 }, REFILL = { flip7: 1, splendor: 1, streamsmetro: 1, semcoaster: 1, sempizza: 1, raonline: 1, dominion: 1 };
+  const CALM = { raon: 2, raonline: 2, pit: 2, forsale: 1, justone: 1, semfrac: 1, semcalc: 1, lasvegas: 1 };
   const PILE = '.bz-d:not(.won):not(.no)>span,.sp-c.deck>svg,.st-bag>svg,.pk>span>*,.pk,.ll-deck>:last-child,.nt-dk', SKIP = { mahe: 1, nothanks: 1 };
   const COIN = '<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="#ffcf3f" stroke="#c98a00" stroke-width="3"/><circle cx="18" cy="18" r="10" fill="none" stroke="#fff3c0" stroke-width="2.500"/></svg>';
   let old = null; const all = (r, q) => [...r.querySelectorAll(q)], box = e => e.getBoundingClientRect(), seen = b => b.width > 2 && b.height > 2;
@@ -16,7 +17,7 @@ const MOTION = (() => {
   const zone = (e, me) => { const s = e.closest('[data-p]'); if (e.closest('[data-dice]')) return 'dice'; if (e.closest('.tb-a,.ll-me>.ll-hand,.sp-act')) return 'hand'; if (s) return +s.dataset.p === me ? 'me' : 'p' + s.dataset.p; return e.closest('.tb-m,.ll-me') ? 'me' : 'c'; }, mineZ = z => z === 'me' || z === 'hand';
   const snapP = (r, me) => all(r, PC).filter(e => !e.parentElement.closest(PC)).map(e => ({ e, b: box(e), s: sig(e), z: zone(e, me) })).filter(x => seen(x.b));
   function before(root, me) {
-    if (RM || !root) return; const w = {}, f = {}, t = {}, d = {};
+    if (RM || !root || window.FRM) return; const w = {}, f = {}, t = {}, d = {};
     all(root, '[data-w]').forEach(e => w[e.dataset.w] = { at: e.dataset.at, b: box(e) }); all(root, '[data-fl]').forEach(e => f[e.dataset.fl] = { b: box(e), e }); all(root, '[data-turn]').forEach((e, i) => t[i] = e.dataset.turn); all(root, '[data-dice]').forEach((e, i) => d[i] = e.dataset.dice);
     const r = {}; all(root, '.sc-card[data-k]').forEach(e => (r[e.dataset.k] ||= []).push(+e.dataset.r));
     old = { r, cnt: root.querySelector('.sp-seat') && CNT.splendor(root), P: snapP(root, me), w, f, t, d, me, key: root.dataset.mk, any: !!root.firstElementChild };
@@ -75,30 +76,27 @@ const MOTION = (() => {
     if (!SKIP[o.game]) {
       const MV = [], N = snapP(root, o.me).filter(x => x.z !== 'dice'), R = [], used = new Set(); for (const x of O.P) { const y = N.find((q, k) => !used.has(k) && q.z === x.z && q.s === x.s); if (y) { used.add(N.indexOf(y)); if (x.e.matches('.sc-card') && Math.hypot(x.b.left - y.b.left, x.b.top - y.b.top) > 40) MV.push([x, y]); } else R.push(x); } const A = N.filter((_, k) => !used.has(k)), M = [], pile = root.querySelector(PILE), centre = root.querySelector('.tb-c') || root;
       for (const y of A) { const k = R.findIndex(x => x.s === y.s && x.z !== y.z); if (k >= 0) M.push([R.splice(k, 1)[0], y]); else y.lone = 1; }
-      const lone = A.filter(y => y.lone), who = ev && ev.i >= 0 ? ev.i : -1, L = layerOf(root), fast = ev ? 1 : .55, small = b => ({ left: b.left + b.width / 2 - 18, top: b.top + b.height / 2 - 25, width: 36, height: 50 }), pt = p => ({ left: p[0] - 18, top: p[1] - 25, width: 36, height: 50 }), J = [];
-      M.push(...MV); M.forEach(([x, y]) => J.push({ src: y.e, a: x.b, b: y.b, to: y.e, own: x.z[0] === 'p' ? +x.z.slice(1) : y.z[0] === 'p' ? +y.z.slice(1) : mineZ(x.z) || mineZ(y.z) ? o.me : who }));
-      if (ev && lone.length <= 16) {
-        lone.forEach(y => { const hid = R.find(x => x.z !== y.z && x.s.split('|')[0] === y.s.split('|')[0] && x.z === 'p' + who); if (y.z === 'c') { if (who >= 0 && !REFILL[o.game]) { const b = seat(who)?.querySelector(PC); J.push({ src: y.e, a: hid ? hid.b : b && who !== o.me ? small(box(b)) : pt(home(who)), b: y.b, to: y.e, own: who, flip: who !== o.me }); } else if (pile) J.push({ src: y.e, a: small(box(pile)), b: y.b, to: y.e, own: -1, flip: 1 }); } else { const i = mineZ(y.z) ? o.me : +y.z.slice(1), tw = N.find(q => q.z === 'c' && q.s === y.s); J.push({ src: y.e, a: OWN[o.game] && i === who && y.z !== 'hand' ? pt(home(i)) : tw ? tw.b : small(box(pile || centre)), b: y.b, to: y.e, own: i, flip: 1 }); } });
-        const win = /^(skullking|spacecrew|tichu|dalmuti)$/.test(o.game) ? o.turn : o.to ?? who, got = o.to != null && o.to !== null, out = R.filter(x => got ? x.z !== 'dice' : x.z === 'c'), spot = i => { const e = got && seat(i)?.querySelector('[data-won]'); return e && seen(box(e)) ? pt(mid(e)) : pt(home(i)); }; if (who >= 0 && out.length && out.length <= 14 && lone.length < 8) out.forEach(x => J.push({ src: x.e, a: x.b, b: { ...spot(x.e.dataset.own ? +x.e.dataset.own : o.own?.[x.e.getAttribute('aria-label')] ?? (win >= 0 ? win : who)), width: x.b.width * .5, height: x.b.height * .5 }, own: win >= 0 ? win : who, fade: 1 }));
-        if (!J.length && who >= 0 && /coin|chip/.test(o.snd || '')) { const c = document.createElement('div'); c.innerHTML = COIN; const A = small(box(centre)), B = pt(home(who)), sq = b => ({ left: b.left, top: b.top + 7, width: 36, height: 36 }), out = /^(bid|build|buy)$/.test(ev.a); J.push({ src: c, a: sq(out ? B : A), b: sq(out ? A : B), own: who, fade: 1 }); }
-        // 덮어서 내는 카드처럼 겉으로 달라진 것이 없을 때: 뒷면 한 장이 자리에서 가운데로
-        if (!J.length && who >= 0 && /^(play|put|give)$/.test(ev.a) && !/^(grabmic|telestration|soclover|streamsmetro|jinxo)$/.test(o.game)) { const c = N.filter(x => x.z === 'c').at(-1) || (pile && { e: pile, b: box(pile) }); if (c && c.b.width < 200) J.push({ src: c.e, a: pt(home(who)), b: c.b, own: who, fade: 1 }); }
-        if (!J.length && who >= 0 && (/draw|deal/.test(o.snd || '') || ev.a === 'draw') && pile && !(pile.matches('.pk') && !pile.firstElementChild)) J.push({ src: pile, a: box(pile), b: { ...pt(home(who)), width: box(pile).width * .7, height: box(pile).height * .7 }, own: who, fade: 1 });
+      /* 까닭이 있는 움직임만: 같은 카드의 자리가 바뀌었을 때, 누가 가운데에 새로 냈을 때, 더미에서 뽑았을 때, 정해진 사람이 가져갈 때(V.to, V.own, data-own).
+         다음 라운드로 넘어갈 때는 아무것도 날리지 않음. CALM 게임은 가운데 것이 새로 그려져도 움직이지 않음 */
+      const lone = A.filter(y => y.lone), who = ev && ev.i >= 0 ? ev.i : -1, L = layerOf(root), fast = ev ? 1 : .55, small = b => ({ left: b.left + b.width / 2 - 18, top: b.top + b.height / 2 - 25, width: 36, height: 50 }), pt = p => ({ left: p[0] - 18, top: p[1] - 25, width: 36, height: 50 }), J = [], next = ev && ev.a === 'next', calmG = CALM[o.game];
+      M.push(...MV); if (!next && calmG !== 2) M.forEach(([x, y]) => J.push({ src: y.e, a: x.b, b: y.b, to: y.e, own: x.z[0] === 'p' ? +x.z.slice(1) : y.z[0] === 'p' ? +y.z.slice(1) : mineZ(x.z) || mineZ(y.z) ? o.me : who }));
+      if (ev && !next && !calmG) {
+        if (lone.length <= 8) lone.forEach(y => { const hid = R.find(x => x.z !== y.z && x.s.split('|')[0] === y.s.split('|')[0] && x.z === 'p' + who);
+          if (y.z === 'c') { if (who >= 0 && !REFILL[o.game]) { const b = seat(who)?.querySelector(PC); J.push({ src: y.e, a: hid ? hid.b : b && who !== o.me ? small(box(b)) : pt(home(who)), b: y.b, to: y.e, own: who, flip: who !== o.me }); } else if (pile) J.push({ src: y.e, a: small(box(pile)), b: y.b, to: y.e, own: -1, flip: 1 }); }
+          else if (pile || OWN[o.game]) { const i = mineZ(y.z) ? o.me : +y.z.slice(1); J.push({ src: y.e, a: OWN[o.game] && i === who && y.z !== 'hand' ? pt(home(i)) : small(box(pile || centre)), b: y.b, to: y.e, own: i, flip: 1 }); } });
+        if (!J.length && who >= 0 && ev.a === 'draw' && pile && !(pile.matches('.pk') && !pile.firstElementChild)) J.push({ src: pile, a: box(pile), b: { ...pt(home(who)), width: box(pile).width * .7, height: box(pile).height * .7 }, own: who, fade: 1 });
+        if (!J.length && who >= 0 && o.game === 'citadels' && /coin|chip/.test(o.snd || '')) { const c = document.createElement('div'); c.innerHTML = COIN; const A = small(box(centre)), B = pt(home(who)), sq = b => ({ left: b.left, top: b.top + 7, width: 36, height: 36 }), out = ev.a === 'build'; J.push({ src: c, a: sq(out ? B : A), b: sq(out ? A : B), own: who, fade: 1 }); }
+      }
+      if (ev && calmG !== 2) {
+        const got = o.to != null, spot = i => { const e = seat(i)?.querySelector('[data-won]'); return e && seen(box(e)) ? pt(mid(e)) : pt(home(i)); };
+        R.forEach(x => { if (x.z === 'dice') return; const w = x.e.dataset.own !== undefined ? +x.e.dataset.own : o.own?.[x.e.getAttribute('aria-label')] ?? (got && (x.z === 'c' || x.z !== 'hand') ? o.to : -1); if (w < 0 || x.z === 'p' + w) return; J.push({ src: x.e, a: x.b, b: { ...spot(w), width: x.b.width * .5, height: x.b.height * .5 }, own: w, fade: 1 }); });
       }
       const G = window.MOVES?.[o.game]; if (ev && G) try { G(root, O, ev, J, { box, home, pt }); } catch (e) { console.error('motion', e); }
       const step = J.length > 8 ? 34 : 60; J.slice(0, 18).forEach((j, k) => { const d = Math.hypot(j.a.left - j.b.left, j.a.top - j.b.top); if (d < 10) return; const dur = (430 + Math.min(330, d * .4)) * fast, dl = t + k * step * fast; fly(L, j.src, j.a, j.b, j.to, dl, dur, j); t2 = Math.max(t2, dl + dur); });
     }
     t = t2; lateD.forEach(h => { const at = walk.at != null ? tw + walk.at : t; t2 = Math.max(t2, at + dice(root, h, home(+(h.dataset.by ?? ev.i)), at)); }); if (t2 > 0 && ev) BG.holdT = Math.max(BG.holdT || 0, Date.now() + t2 + 120); last = { t: t2, ev: ev?.a, n: root.querySelectorAll('.mv-g').length }; return t2;
   }
-  /* 탁자 고정: 안내 글이나 단추가 생겼다 없어져도 자리가 밀리지 않게, 지금까지 가장 컸던 높이를 지킴 */
-  const SQ = '.tb-t,.tb-c,.tb-m,.tb-s[data-p],.dc-z,.dc-top,.dc-act'; let ST = { k: '', h: {} };
-  function steady(root, key) {
-    const tb = root.querySelector('.tb'); if (!key) ST = { k: '', h: {}, o: 0 }; if (!tb || !key) return; const k = [key, innerWidth, innerHeight].join(); if (ST.k !== k) ST = { k, h: {}, o: 0 }; const cnt = {}, L = all(tb, SQ).map(e => { const c = e.classList[0], id = c + (e.dataset.p ?? (cnt[c] = (cnt[c] || 0) + 1)); return { e, id, h: c === 'tb-c' ? [...e.children].reduce((z, q) => getComputedStyle(q).position === 'absolute' ? z : z + q.offsetHeight + 9, 12) : e.offsetHeight }; }).filter(x => x.h > 0 || x.e.classList[0] !== 'tb-t');
-    const over = () => root.scrollHeight - root.clientHeight, base = ST.o = Math.max(ST.o, over());
-    for (const x of L) { const m = ST.h[x.id] = Math.max(ST.h[x.id] || 0, x.h); if (m > x.e.offsetHeight) x.e.style.minHeight = m + 'px'; }
-    let z = over() - base; if (z > 2) for (const c of ['tb-c', 'dc-act', 'tb-m', 'tb-s', 'dc-z', 'tb-t']) for (const x of L) if (z > 2 && x.id.startsWith(c) && x.e.style.minHeight) { x.e.style.minHeight = Math.max(x.h, ST.h[x.id] - z) + 'px'; z = over() - base; }
-  }
-  let last = null; return { before, after, layerOf, steady, get last() { return last; } };
+  let last = null; return { before, after, layerOf, get last() { return last; } };
 })();
 window.MOTION = MOTION;
 /* 게임마다 따로 필요한 움직임: 스플렌더의 코인은 무더기라서 개수의 차이로 오간 만큼 옮김 */

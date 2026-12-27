@@ -85,27 +85,26 @@ const SND = (() => {
 })();
 window.SND = SND;
 
-/* ---------- 끝난 뒤의 축하 화면 ---------- 판은 그대로 두고 그 위에 겹쳐서 보여 줌. 먼저 축하, '결과 보기'를 누르면 순위 */
+/* ---------- 끝난 뒤의 축하 화면 ---------- 판은 그대로 두고 그 위에 겹쳐서 보여 줌. 순위와 단추(다시 하기·설정으로·나가기·판 보기)가 한 창에 모두 있음 */
 const FIN = (() => {
   let el = null, key = '', step = 0, late = 0; const hide = () => { clearTimeout(late); late = 0; el?.remove(); el = null; key = ''; step = 0; };
   /* f = { title, sub, rank: [[이름, 점수, 몇 번째]], bad: 아쉽게 끝남, pic: 그림, team: 색, more: 결과에 덧붙일 것 }, o = { host, again, lobby, leave, wait } */
   function show(k, f, o) {
     if (key === k && (el?.isConnected || late)) return; const fresh = key !== k; hide(); key = k; if (f.wait && fresh) { late = setTimeout(() => { late = 0; key = ''; show(k, { ...f, wait: 0 }, o); }, f.wait); return; } el = document.createElement('div'); el.id = 'fin'; document.body.append(el); draw(f, o); if (fresh) SND.play(f.bad ? 'over' : 'win', 0, 1500);
   }
-  function draw(f, o) {
-    const esc = BG.esc, btn = `<div class="fin-b">${o.host ? `<button class="btn go" data-f="again">다시 하기</button>${o.lobbyText ? `<button class="btn" data-f="lobby">${o.lobbyText}</button>` : ''}` : '<p>방장이 다시 시작하면 바로 이어져요.</p>'}<button class="btn sub" data-f="leave">나가기</button></div>`;
+  function draw(f, o, fresh = true) {
+    const esc = BG.esc, btn = `<div class="fin-b">${o.host ? `<button class="btn go" data-f="again">다시 하기</button>${o.lobbyText ? `<button class="btn" data-f="lobby">${o.lobbyText}</button>` : ''}` : '<p>방장이 다시 시작하면 바로 이어져요.</p>'}<button class="btn sub" data-f="leave">나가기</button><button class="btn sub" data-f="board">판 보기</button></div>`;
     el.className = `st${step} ${f.bad ? 'bad' : ''} ${f.team || ''}`;
-    if (step === 0) el.innerHTML = `${f.bad ? '' : SND.paper(60)}<div class="fin-c" role="alertdialog" aria-label="게임 종료"><p class="fin-t">게임 종료</p>${f.pic || (f.bad ? '' : '<svg class="fin-cup" viewBox="0 0 100 100" aria-hidden="true"><path d="M26 20H8q0 26 22 30M74 20h18q0 26-22 30" fill="none" stroke="#e8a90c" stroke-width="7" stroke-linecap="round"/><path d="M24 10h52v24q0 30-26 32-26-2-26-32z" fill="#ffcf3f"/><path d="M34 16v18q0 14 8 22" fill="none" stroke="#fff3c0" stroke-width="6" stroke-linecap="round"/><path d="M45 64h10l3 16H42z" fill="#e8a90c"/><rect x="30" y="79" width="40" height="13" rx="4" fill="#8a5a2b"/></svg>')}<h2>${esc(f.title)}</h2>${f.sub ? `<p>${esc(f.sub)}</p>` : ''}<button class="btn go" data-f="res">결과 보기</button></div>`;
-    else if (step === 1) { const R = f.rank || []; el.innerHTML = `<div class="fin-c res" role="dialog" aria-label="결과"><h2>${R.length ? '순위' : '결과'}</h2>${R.length ? `<ol>${R.map(([n, s, k]) => `<li class="r${k}"><b>${k}</b><span>${esc(n)}</span><em>${esc(s)}</em></li>`).join('')}</ol>` : `<p class="fin-big">${esc(f.title)}</p>`}${f.more || ''}${btn}<button class="txt" data-f="board">판 보기</button></div>`; }
+    if (step !== 2) { const R = f.rank || []; el.innerHTML = `${f.bad || !fresh ? '' : SND.paper(60)}<div class="fin-c res" role="dialog" aria-label="게임 결과"><p class="fin-t">게임 종료</p>${f.pic || (f.bad ? '' : '<svg class="fin-cup" viewBox="0 0 100 100" aria-hidden="true"><path d="M26 20H8q0 26 22 30M74 20h18q0 26-22 30" fill="none" stroke="#e8a90c" stroke-width="7" stroke-linecap="round"/><path d="M24 10h52v24q0 30-26 32-26-2-26-32z" fill="#ffcf3f"/><path d="M34 16v18q0 14 8 22" fill="none" stroke="#fff3c0" stroke-width="6" stroke-linecap="round"/><path d="M45 64h10l3 16H42z" fill="#e8a90c"/><rect x="30" y="79" width="40" height="13" rx="4" fill="#8a5a2b"/></svg>')}<h2>${esc(f.title)}</h2>${f.sub ? `<p>${esc(f.sub)}</p>` : ''}${R.length ? `<ol>${R.map(([n, s, k]) => `<li class="r${k}"><b>${k}</b><span>${esc(n)}</span><em>${esc(s)}</em></li>`).join('')}</ol>` : ''}${f.more || ''}${btn}</div>`; }
     else el.innerHTML = '<button class="btn go" data-f="res">결과 보기</button>';
-    el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const w = b.dataset.f; if (w === 'res') { step = 1; draw(f, o); } else if (w === 'board') { step = 2; draw(f, o); } else o[w]?.(); });
+    el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const w = b.dataset.f; if (w === 'res') { step = 1; draw(f, o, false); } else if (w === 'board') { step = 2; draw(f, o); } else o[w]?.(); });
   }
   return { show, hide };
 })();
 /* 화면 가운데에 잠깐 겹치는 알림. ms가 지나면 사라지고, 그동안 컴퓨터는 기다림(BG.holdT) */
 const FLASH = (html, cls = '', ms = 1600) => { if (SND.hush !== undefined) return; document.querySelector('.fx-flash')?.remove(); const e = document.createElement('div'); e.className = 'fx-flash ' + cls; e.setAttribute('role', 'status'); e.innerHTML = html; document.body.append(e); BG.holdT = Math.max(BG.holdT || 0, Date.now() + ms); setTimeout(() => { e.classList.add('bye'); setTimeout(() => e.remove(), 260); }, ms); return e; };
 /* 두구두구… 공개: 여러 장면을 차례로 보여 줌. L = [{ h: 내용, s: 소리, ms, c: 꾸밈 }]. 누르면 다음 장면으로 */
-const REVEAL = L => { if (SND.hush !== undefined) return; let e = null, t = 0, k = -1; BG.holdT = Date.now() + K6sum(L); const next = () => { clearTimeout(t); if (++k >= L.length) { e?.classList.add('bye'); setTimeout(() => e?.remove(), 260); BG.holdT = 0; return; } const x = L[k]; e?.remove(); e = document.createElement('div'); e.className = 'fx-flash rv ' + (x.c || ''); e.setAttribute('role', 'status'); e.innerHTML = (x.p ? SND.paper(40) : '') + x.h; e.onclick = next; document.body.append(e); if (x.s) SND.play(x.s, 0, 100); t = setTimeout(next, x.ms); }; document.querySelectorAll('.fx-flash').forEach(x => x.remove()); next(); };
+const REVEAL = L => { if (SND.hush !== undefined) return; let e = null, t = 0, k = -1; BG.holdT = Date.now() + K6sum(L); const next = () => { clearTimeout(t); if (++k >= L.length) { document.body.classList.remove('rving'); e?.classList.add('bye'); setTimeout(() => e?.remove(), 260); BG.holdT = 0; return; } const x = L[k]; e?.remove(); e = document.createElement('div'); e.className = 'fx-flash rv ' + (x.c || ''); e.setAttribute('role', 'status'); e.innerHTML = x.h; e.onclick = next; document.body.append(e); if (x.s) SND.play(x.s, 0, 100); t = setTimeout(next, x.ms); }; document.querySelectorAll('.fx-flash').forEach(x => x.remove()); document.body.classList.add('rving'); next(); };
 const K6sum = L => L.reduce((a, x) => a + x.ms, 0);
 /* 점수로 순위 만들기: [[이름, 점수]] → [[이름, 글, 등수]] */
 const RANK = (L, unit = '점') => { const S = [...L].sort((a, b) => b[1] - a[1]); return S.map(([n, s]) => [n, s + unit, S.findIndex(x => x[1] === s) + 1]); };

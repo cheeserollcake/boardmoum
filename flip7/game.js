@@ -22,7 +22,7 @@ function flow(G) {                                        // 할 사람이 정�
     G.stage = 'play'; G.t = K.next(G, G.cur, j => G.D[j].on); return;
   }
 }
-const round = G => { G.D.forEach(d => Object.assign(d, { c: [], m: [], heart: false, on: true, bust: false, got: 0 })); G.q = []; G.force = null; G.seven = -1; G.lastC = null; G.deal = 0; G.first = (G.rd - 1) % G.N; G.cur = (G.first + G.N - 1) % G.N; flow(G); };
+const round = G => { G.D.forEach(d => Object.assign(d, { c: [], m: [], a: [], heart: false, on: true, bust: false, got: 0 })); G.q = []; G.force = null; G.seven = -1; G.lastC = null; G.deal = 0; G.first = (G.rd - 1) % G.N; G.cur = (G.first + G.N - 1) % G.N; flow(G); };
 /* 카드 그림: 숫자마다 다른 색의 옛날 놀이공원 느낌 */
 const HC = ['#8a8f9c', '#a9793f', '#6f9a3c', '#d2546b', '#2f9aa0', '#4d8f45', '#8a4fa8', '#c2445f', '#3f86c6', '#d98a1f', '#c23a34', '#3157a8', '#5f5a55'], KO = ['영', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열하나', '열둘'];
 const ACT = { ice: ['#4aa6dd', '얼음', '<path d="M30 6v48M9 18l42 24M9 42l42-24M30 14l-6-6M30 14l6-6M30 46l-6 6M30 46l6 6" fill="none" stroke="#fff" stroke-width="4.500" stroke-linecap="round"/>'], three: ['#e8b41f', '세 장 더', '<g fill="#fff" stroke="#8a6200" stroke-width="2"><rect x="8" y="14" width="22" height="32" rx="4" transform="rotate(-14 19 30)"/><rect x="19" y="12" width="22" height="32" rx="4"/><rect x="31" y="14" width="22" height="32" rx="4" transform="rotate(14 42 30)"/></g>'], heart: ['#e0506a', '한 번 더', '<path d="M30 52C4 34 6 12 20 12q8 0 10 8q2-8 10-8c14 0 16 22-10 40z" fill="#fff"/>'] };
@@ -39,17 +39,17 @@ kit({
   act(G, i, a) {
     if (G.stage === 'aim' && a.do === 'aim' && G.q[0].can.includes(a.j)) {
       const q = G.q.shift(), d = G.D[a.j]; K.say(G, `${K.nm(G, i)} 님이 ${K.nm(G, a.j)} 님에게 '${NAME[q.x]}'!`);
-      if (q.x === 'heart') d.heart = true; else { G.pile.push(q.x); if (q.x === 'ice') d.on = false; else { G.q.forEach(x => x.old = true); G.force = { i: a.j, left: 3 }; } } flow(G); return true;
+      if (q.x === 'heart') d.heart = true; else { d.a.push(q.x); G.pile.push(q.x); if (q.x === 'ice') d.on = false; else { G.q.forEach(x => x.old = true); G.force = { i: a.j, left: 3 }; } } flow(G); return true;
     }
     if (G.stage !== 'play') return false; G.cur = i;
     if (a.do === 'hit') { take(G, i); flow(G); return true; }
     if (a.do === 'stay') { G.D[i].on = false; K.say(G, `${K.nm(G, i)} 님이 ${worth(G.D[i])}점에서 멈췄어요.`); flow(G); return true; }
   },
   score: G => ({ label: `${G.cfg.goal}점 먼저`, each: G.players.map((p, i) => [p.name, G.D[i].pts]) }),
-  view: G => ({ D: G.D.map(d => ({ c: d.c, m: d.m, h: d.heart, on: d.on, b: d.bust, w: worth(d), pts: d.pts })), left: G.deck.length, lastC: G.lastC, goal: G.cfg.goal, seven: G.seven, q: G.stage === 'aim' ? G.q[0] : null, go: G.last ? '최종 결과 보기' : '다음 라운드' }),
+  view: G => ({ D: G.D.map(d => ({ c: d.c, m: d.m, a: d.a || [], h: d.heart, on: d.on, b: d.bust, w: worth(d), pts: d.pts })), left: G.deck.length, lastC: G.lastC, goal: G.cfg.goal, seven: G.seven, q: G.stage === 'aim' ? G.q[0] : null, go: G.last ? '최종 결과 보기' : '다음 라운드' }),
   html(V, u) {
     const st = V.stage, end = st === 'end' || V.over, top = Math.max(...V.D.map(d => d.pts)), Q = V.q;
-    const row = (d, me) => { const L = d.c.map((x, j) => face(x, { bad: d.b && j === d.c.length - 1 })); return `<div class="f7-r ${me ? 'me' : ''}">${me ? K.times(7, k => L[k] ? L[k] : `<span class="f7-e">${k + 1}</span>`).join('') + L.slice(7).join('') : L.join('') || '<span class="mini">아직 카드가 없어요</span>'}</div>${d.m.length || d.h ? `<div class="f7-r x">${d.m.map(x => face(x)).join('')}${d.h ? face('heart') : ''}</div>` : ''}`; };
+    const row = (d, me) => { const L = d.c.map((x, j) => face(x, { bad: d.b && j === d.c.length - 1 })); return `<div class="f7-r ${me ? 'me' : ''}">${me ? K.times(7, k => L[k] ? L[k] : `<span class="f7-e">${k + 1}</span>`).join('') + L.slice(7).join('') : L.join('') || '<span class="mini">아직 카드가 없어요</span>'}</div>${d.m.length || d.h || d.a.length ? `<div class="f7-r x">${d.m.map(x => face(x)).join('')}${d.a.map(x => face(x)).join('')}${d.h ? face('heart') : ''}</div>` : ''}`; };
     const seat = (i, me) => { const d = V.D[i], aim = Q && V.mine && Q.can.includes(i); return [`<em>${d.pts}점</em><small>${d.b ? '터졌어요!' : d.on ? end ? `+${d.w}` : `지금 ${d.w}` : d.b ? '' : `+${d.w} ${end ? '' : '멈춤'}`}</small>`, row(d, me) + (aim ? u.btn(i === V.me && !u.local ? '나에게 쓰기' : `${u.nm(i)} 님에게 쓰기`, { do: 'aim', j: i }, { k: 'go f7-aim' }) : ''), (d.b ? 'bust' : d.on || end ? '' : 'dim') + (d.c.length === 7 && !d.b ? ' seven' : '')]; };
     const last = Q ? `<div class="f7-new" data-n="${V.n}">${face(Q.x)}</div>` : '';   // 가운데에는 더미만. 뽑은 카드는 바로 그 사람 앞에 놓임
     const mid = `<div class="f7-m">${u.pile(V.left, '<span class="f7-c back"><i>7</i></span>', { per: 8 })}${last}<div class="f7-goal"><b>${V.goal}</b><small>점 먼저</small></div></div>` + (V.over ? '' : end ? u.msg(V.seven >= 0 ? `${u.nm(V.seven)} 님, 플립 7! +15점` : `${V.rd}라운드 끝`) : Q ? u.msg(V.mine ? `'${NAME[Q.x]}'{을} 누구에게 쓸까요?` : `${u.nm(V.t)} 님이 '${NAME[Q.x]}' 쓸 사람을 골라요`) : u.msg(u.mineT(), V.mine ? '더미에서 한 장 더 받거나, 멈추고 점수를 지켜요.' : ''));

@@ -10,7 +10,6 @@
      view(G, i) → V, html(V, u), score(G, i)
    })
    화면의 버튼: data-a 보내기, data-s 고르기, data-t 여러 개 고르기, data-in 글 쓰는 칸 */
-const WIDE = /^(ct|hb|dm|pr|cr|pz|sl)\b/;
 const K = {
   R: n => Math.floor(Math.random() * n), one: a => a[Math.floor(Math.random() * a.length)],
   range: (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i), sum: a => a.reduce((x, y) => x + y, 0),
@@ -25,10 +24,14 @@ const K = {
     G.rank = L.map(([i, p]) => [i, p + (o.unit ?? '점')]); G.title = w.map(x => K.nm(G, x[0])).join(', ') + ' 님 승리!'; G.was = G.stage; G.stage = 'over';
   },
   win(G, title, rank = null) { G.title = title; G.rank = rank; G.was = G.stage; G.stage = 'over'; },
-  // 앉은 사람 얼굴: 사람마다 색이 다름
-  face: i => FACE_SVG(i),
   // 카드를 가져가는 사람. 바로 다음 그림에서 카드가 그 사람 자리로 날아감
   give(G, i) { G.to = [i, G.n + 1]; },
+  /* 카드를 다 내고 나간 사람이 생기면 맨 위 띠와 그 사람 자리로 알림. f(등수, 사람) → 이름 뒤에 붙일 말 */
+  dn: { k: '', n: 0 }, done(el, V, f) {
+    const L = V.out || [], k = V.rd + '|' + V.me, was = K.dn.k === k ? K.dn.n : L.length; K.dn = { k, n: L.length }; if (L.length <= was || V.over || document.body.classList.contains('how')) return; const i = L[was], s = el.querySelector(`.tb-s[data-p="${i}"]`);
+    FLASH(`<b>${BG.esc(V.P[i])} 님, ${f(was + 1, i)}으로 마쳤어요!</b>`, was ? 'cb' : 'gold', 2400); SND.play(was ? 'good' : 'tada', 0, 200);
+    if (s) { const d = document.createElement('div'); d.className = 'dn-fx'; d.innerHTML = `<b>${was + 1}등!</b>${K.times(14, q => `<i style="--a:${q * 25.7}deg;--c:${['#ff4f7b', '#ffd23f', '#3ec9ff', '#7be05a', '#b77bff'][q % 5]}"></i>`).join('')}`; s.append(d); setTimeout(() => d.remove(), 2600); }
+  },
   J: x => BG.esc(JSON.stringify(x)), rk: () => K.R(1e9) + 1,
   // 걷는 말: w 말 이름, at 지금 칸, x 덧붙일 표시(MOTION이 읽음)
   wk: (svg, w, at, x = '') => svg.replace('<svg', `<svg data-w="${w}" data-at="${at}" ${x}`),
@@ -47,7 +50,7 @@ function kit(g) {
     const at = o => o.a ? ` data-a="${K.J(o.a)}"` : o.s ? ` data-s="${K.J(o.s)}"` : o.t ? ` data-t="${K.J(o.t)}"` : '';
     const u = {
       esc, m: mem, local: api.local, api, me: V.me, nm: i => esc(V.P[i] ?? ''), who: i => i === V.me && !PRACTICE ? '나' : esc(V.P[i] ?? ''),
-      btn: (t, a, o = {}) => `<button class="btn ${o.k ?? 'go'}"${at({ a })} ${o.dis ? 'disabled' : ''}>${t}</button>`,
+      btn: (t, a, o = {}) => `<button class="btn ${o.k ?? 'go'}"${at(o.s ? { s: o.s } : { a })} ${o.dis ? 'disabled' : ''}>${t}</button>`,
       sel: (t, s, on, o = {}) => `<button class="pill" aria-pressed="${!!on}"${at(o.a ? { a: o.a } : { s })} ${o.dis ? 'disabled' : ''}>${t}</button>`,
       c: (t, o = {}) => { const b = o.a || o.s || o.t, T = b ? 'button' : 'span'; return `<${T} class="kc ${o.on ? 'on ' : ''}${o.k || ''}" style="--c:${K.col[o.c] || o.c || 'var(--ink)'}"${at(o)} ${b && o.dis ? 'disabled' : ''}${b ? ` aria-pressed="${!!o.on}"` : ''}><b>${t}</b>${o.u ? `<small>${o.u}</small>` : ''}</${T}>`; },
       back: (t = '', o = {}) => u.c(t || '?', { ...o, k: 'back ' + (o.k || '') }),
@@ -62,9 +65,9 @@ function kit(g) {
          o.k 꾸밈 이름, o.seat(i, me) → [이름 옆 글, 자리 내용], o.mid 가운데, o.ord 앉은 순서(없으면 이름 순서), o.now 표시할 사람들, o.act 내 자리 아래의 할 일 */
       table: o => {
         const N = V.P.length, S = o.ord || K.range(0, N - 1), b = api.local ? 0 : Math.max(0, S.indexOf(V.me)), now = o.now ?? (V.over ? [] : [V.t]), SEAT = ['', 't', 'lr', 'ltr', 'lttr', 'ltttr', 'llttrr', 'lltttrr', 'llttttrr', 'lltttttrr'][N - 1] ?? 'll' + 't'.repeat(Math.max(1, N - 5)) + 'rr';
-        const one = (i, me) => { const [h, x, k = ''] = o.seat(i, me); return `<section class="tb-s ${me ? 'me' : ''} ${now.includes(i) ? 'now' : ''} ${k}" data-p="${i}"><h3>${K.face(i)}<span>${esc(V.P[i])}${me && !api.local && !V.over ? ME : ''}</span>${h || ''}</h3>${x || ''}</section>`; };
+        const one = (i, me) => { const [h, x, k = ''] = o.seat(i, me); return `<section class="tb-s ${me ? 'me' : ''} ${now.includes(i) ? 'now' : ''} ${k}" data-p="${i}"><h3><span>${esc(V.P[i])}${me && !api.local && !V.over ? ME : ''}</span>${h || ''}</h3>${x || ''}</section>`; };
         const G = { l: '', t: '', r: '' }; if (o.side) { S.forEach((_, k) => { const i = S[(b + k) % N]; if (i !== S[b]) G[o.side(i)] += one(i); }); if (o.names) { G.l = `<p class="tb-tm">${o.names[0]}</p>` + G.l; G.r = `<p class="tb-tm">${o.names[1]}</p>` + G.r; } } else [...SEAT].forEach((c, k) => G[c] += one(S[(b + k + 1) % N]));
-        return `<div class="tb ${o.k || ''} ${o.side ? 'team' : ''} o${N - 1} ${WIDE.test(o.k || '') ? 'wd' : ''}"><div class="tb-l">${G.l}</div><div class="tb-t">${G.t}</div><div class="tb-r">${G.r}</div><div class="tb-c">${o.mid || ''}</div><div class="tb-m">${one(S[b], true)}${o.act ? `<div class="tb-a">${o.act}</div>` : ''}</div></div>`;
+        return `<div class="tb ${o.k || ''} ${o.side ? 'team' : ''} o${N - 1}"><div class="tb-l">${G.l}</div><div class="tb-t">${G.t}</div><div class="tb-r">${G.r}</div><div class="tb-c">${o.mid || ''}</div><div class="tb-m">${one(S[b], true)}${o.act ? `<div class="tb-a">${o.act}</div>` : ''}</div></div>`;
       },
       // 덮인 더미: 남은 장수만큼 두꺼움
       pile: (n, back = '', o = {}) => `<div class="pk" role="img" aria-label="${o.t || '더미'} ${n}장" style="--n:${Math.min(12, Math.ceil(n / (o.per || 5)))}"><span>${n ? back : ''}</span><b>${o.t || ''} ${n}장</b></div>`,

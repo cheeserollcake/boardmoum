@@ -1,7 +1,7 @@
 /* 모든 페이지가 함께 쓰는 것: 설정 저장, 비밀번호 확인, 대화상자, 홈으로 나가기 */
 const BG = (() => {
   const KEY = 'bg.settings';
-  const VERSION = '1227-0300';                           // 화면에 보이는 버전. 새로 올렸는데 그대로면 예전 파일이 열린 것
+  const VERSION = '1227-1300';                           // 화면에 보이는 버전. 새로 올렸는데 그대로면 예전 파일이 열린 것
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
   /* 하던 게임은 이 탭에만 둠: 새로 고침하면 이어지고, 홈으로 나가거나 탭을 닫으면 사라짐 */
@@ -13,6 +13,8 @@ const BG = (() => {
   const applyDesign = d => { document.documentElement.dataset.design = d === 'clay' ? 'clay' : 'glass'; };
   applyDesign(settings().design);
   addEventListener('storage', e => { if (e.key === KEY) applyDesign(settings().design); });
+  /* 연타할 때 확대되거나 글이 골라지지 않게 잠금. 글 쓰는 칸은 그대로 */
+  const typing = e => e.target?.closest?.('input,textarea'); for (const t of ['dblclick', 'selectstart', 'contextmenu', 'dragstart']) document.addEventListener(t, e => typing(e) || e.preventDefault()); for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
   const digest = async t => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));

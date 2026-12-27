@@ -24,7 +24,7 @@ kit({
     if (G.stage === 'job') { const j = G.J[a.k]; if (a.do !== 'job' || !j || j.o >= 0) return false; j.o = i; G.t = (i + 1) % G.N; if (G.J.every(x => x.o >= 0)) { G.stage = 'play'; G.t = G.cap; } return true; }
     if (a.do === 'say') { if (G.tr.length || d.say || !d.h.includes(a.x) || !canSay(d.h, a.x)) return false; const s = d.h.filter(y => col(y) === col(a.x)); d.say = [a.x, s.length === 1 ? '하나뿐' : a.x === s[0] ? '가장 작음' : '가장 큼']; K.say(G, `${nm} 님이 신호를 보냈어요: ${CN[col(a.x)]} ${num(a.x)} (${d.say[1]})`); return 2; }
     if (a.do !== 'play' || !d.h.includes(a.x)) return false; if (!legal(G, i).includes(a.x)) return `${CN[col(G.tr[0][1])]} 카드를 내야 해요.`;
-    d.h.splice(d.h.indexOf(a.x), 1); if (d.say?.[0] === a.x) d.say[2] = true; G.tr.push([i, a.x]); if (G.tr.length < G.N) { G.t = (i + 1) % G.N; return true; }
+    d.h.splice(d.h.indexOf(a.x), 1); if (d.say?.[0] === a.x) d.say[2] = true; (!G.tr.length && G.last && K.give(G, G.last.w)), G.tr.push([i, a.x]); if (G.tr.length < G.N) { G.t = (i + 1) % G.N; return true; }
     const led = col(G.tr[0][1]), pw = x => col(x) === 4 ? 100 + num(x) : col(x) === led ? num(x) : 0, w = G.tr.reduce((p, q) => pw(q[1]) > pw(p[1]) ? q : p)[0]; G.last = { c: G.tr, w }; G.D[w].won++; let bad = null; G.tr.forEach(([, x]) => { const j = G.J.find(y => y.x === x); if (j) { if (j.o === w) j.ok = true; else bad = j; } });
     G.tr = []; G.t = w; if (bad) { K.say(G, `임무 실패! ${CN[col(bad.x)]} ${num(bad.x)}{은} ${K.nm(G, bad.o)} 님이 따야 했어요.`); over(G, false); } else if (G.J.every(j => j.ok)) over(G, true); else if (G.D.some(x => !x.h.length)) over(G, false); return true;
   },
