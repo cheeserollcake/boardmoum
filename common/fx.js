@@ -1,7 +1,7 @@
 /* 소리와 종이 꽃가루, 끝난 뒤의 축하 화면. 게임마다 SND.def({ 이름: (도구, 값) => … })로 소리를 만들어 둠 */
 const SND = (() => {
   let ac = null; const map = {}, last = {}; const wake = () => { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch { } };
-  addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
+  addEventListener('pointerdown', wake, true); addEventListener('pointerup', wake, true); addEventListener('keydown', wake, true);
   const lastOut = {};
   function kit(x, t, v = .8) {
     const out = x.createDynamicsCompressor(), vol = x.createGain(); vol.gain.value = v; out.connect(vol); vol.connect(x.destination);

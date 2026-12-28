@@ -20,8 +20,18 @@ const CL = window.CL = {
   greedy(C, s, me, lim = 1500) { const cp = C.copy || CL.copy; let n = 0; const seen = new Map(), go = s => { if (s.over || s.t !== me || s.ph === 'roll') return s.over ? s.over.w.includes(me) ? 1e6 : -1e6 : C.ev(s, me); const k = C.sig?.(s); if (k && seen.has(k)) return seen.get(k); if (++n > lim) return C.ev(s, me); let b = -1e9; for (const m of C.moves(s, me)) { const c = cp(s); C.play(c, me, m); b = Math.max(b, go(c)); } if (k) seen.set(k, b); return b; }; const M = C.moves(s, me); if (M.length < 2) return M[0]; const L = M.map(m => { const c = cp(s); C.play(c, me, m); return [m, go(c)]; }); return B.best(L, x => x[1], C.unit || 1)[0]; },
   key: m => [m.p, m.to, m.l ?? ''].join('|'),
 };
+/* 판이 바뀐 까닭에 맞는 소리: [이름, 움직임이 끝나기 몇 ms 전에] */
+const sfx = (key, s, o) => {
+  if (s.over) return null; const n = x => Array.isArray(x) ? x.length : 0, up = f => f(s) > f(o), roll = s.rn !== undefined && s.rn !== o.rn;
+  if (s.ck && (!o.ck || s.t !== o.t)) return ['check']; if (key === 'janggi' && s.big && s.big !== o.big) return ['check']; if (s.rm && !o.rm) return ['get'];
+  if (key === 'checkers' && s.kg.join() !== o.kg.join()) return ['get']; if (key === 'yut') return roll ? ['윷', '모'].includes(s.last) ? ['tada'] : null : s.hit && up(x => x.left) ? ['get'] : s.last === '업었어요' ? ['ok'] : s.c.filter(c => c === 99).length > o.c.filter(c => c === 99).length ? ['coin'] : null;
+  if (key === 'backgammon') return !roll && (up(x => n(x.pt[24])) || up(x => n(x.pt[25]))) ? ['take'] : up(x => n(x.pt[26]) + n(x.pt[27])) ? ['coin'] : roll && s.note ? ['uh', 0] : null;
+  if (key === 'ur' || key === 'senet') return /잡았|한 번 더|나갔/.test(s.note) && s.note !== o.note ? ['get'] : /물의 집|없어|0이/.test(s.note) && s.note !== o.note ? ['uh', 0] : null;
+  if (key === 'dots') return up(x => x.bx.filter(Boolean).length) ? ['get', 200] : null; if (key === 'mancala') return s.note ? ['get'] : null; if (key === 'carrom') return /파울|돌아왔/.test(s.note) ? ['uh', 200] : /차지|퀸을 넣/.test(s.note) ? ['get', 200] : null;
+  if (key === 'baduk' && n(s.cp[0]) + n(s.cp[1]) - n(o.cp[0]) - n(o.cp[1]) > 1) return ['chips', 300]; if (key === 'battleship') return s.ph === o.ph && /침몰/.test(s.note) && s.last !== o.last && JSON.stringify(s.last) !== JSON.stringify(o.last) ? ['get', 0] : null; return null;
+};
 function CLASSIC(key) {
-  const C = CL.G[key], gk = 'cl_' + key, role = (G, i) => (i - G.f + G.N) % G.N, seat = (G, r) => (r + G.f) % G.N, idx = (G, id) => G.players.findIndex(p => p.id === id); let tab = null, took = 0, hudK = '', sayT = 0, lastV = null, lapi = null;
+  const C = CL.G[key], gk = 'cl_' + key, role = (G, i) => (i - G.f + G.N) % G.N, seat = (G, r) => (r + G.f) % G.N, idx = (G, id) => G.players.findIndex(p => p.id === id); let tab = null, took = 0, hudK = '', sayT = 0, lastNo = -1, lastV = null, lapi = null;
   if (typeof SOUNDS !== 'undefined') SOUNDS[gk] = 0;
   if (parent !== window && location.hash === '#how') { const v = document.createElement('script'); v.src = (window.VOXC || 'voice/') + key + '.js?v=' + BG.version; v.onload = v.onerror = () => CHOWRUN(C); document.body.append(v); return; }
   const FIRST = { key: 'first', label: C.firstL || '먼저 하는 사람', values: [['alt', '번갈아'], ['rnd', '무작위']], def: 'alt' };
@@ -49,7 +59,7 @@ function CLASSIC(key) {
   function paint(el, V, api, now) {
     lapi = api; const first = !tab; if (!tab) { try { tab = TABLE(C, { send: m => lapi.send({ do: 'mv', m: { ...m } }), act: a => lapi.send(a), say: note, choose }); } catch (e) { console.warn('3D', e); el.querySelector('.ck-v').innerHTML = '<p class="ck-no">이 기기의 브라우저는 입체 화면을 그릴 수 없어요.<br>크롬을 최신으로 업데이트하거나 다른 기기에서 열어 주세요.</p>'; } }
     if (tab && tab.cv.parentElement !== el.querySelector('.ck-v')) tab.mount(el.querySelector('.ck-v')); hud(el, V); if (!tab) return; const s = V.g, jump = now || first || lastV && (V.no < lastV.no || V.gid !== lastV.gid); lastV = V;
-    const sv = { me: V.lo ? V.act : V.me, n: V.P.length, can: V.mine, over: V.over, still: V.lo, hp: V.mine && !V.over ? V.hp?.a?.m : null }; took = tab.sync(s, sv, jump) || 0; BG.holdT = Math.max(BG.holdT || 0, Date.now() + took); window.CKT = tab;
+    const sv = { me: V.lo ? V.act : V.me, n: V.P.length, can: V.mine, over: V.over, still: V.lo, hp: V.mine && !V.over ? V.hp?.a?.m : null }; const os = tab.s; took = tab.sync(s, sv, jump) || 0; if (!jump && os && s !== os && V.no !== lastNo) { const x = sfx(key, s, os); if (x) setTimeout(() => SND.play(x[0], 0, 100), Math.max(0, took - (x[1] ?? 60))); } lastNo = V.no; BG.holdT = Math.max(BG.holdT || 0, Date.now() + took); window.CKT = tab;
   }
   window.BOT[gk] = { act(G, i) { const r = role(G, i), s = G.s; const a = C.bot ? C.bot(s, r) : C.dice ? CL.greedy(C, s, r) : CL.think(C, s, r); return !a ? undefined : a.do ? a : { do: 'mv', m: { ...a } }; }, delay: () => (C.dice ? 500 : 650) + Math.random() * 500 };
   playGame({
@@ -61,12 +71,24 @@ function CLASSIC(key) {
     wire(el, V, api) { hudK = ''; document.body.classList.add('ckon'); paint(el, V, api, true); }, patch(el, V, api) { if (!el.querySelector('.ck')) return false; paint(el, V, api); return true; },
   });
 }
-SND.def({
-  tok: k => { k.noise(0, .012, 2300 * k.rnd(.9, 1.1), .5, { w: 'lowpass', q: .5, p: 3 }); k.noise(0, .055, 620 * k.rnd(.9, 1.1), 1.2, { q: 1.2, p: 4 }); k.noise(.001, .07, 210, 1.3, { w: 'lowpass', q: .8, p: 4 }); },
-  stone: k => { const f = k.rnd(.94, 1.06); k.noise(0, .01, 4200 * f, .7, { q: 1.6, p: 3 }); k.tone(1850 * f, 0, .05, { v: .09 }); k.noise(0, .05, 900 * f, .9, { q: 1.3, p: 4 }); k.noise(.001, .09, 240, 1, { w: 'lowpass', p: 4 }); },
-  glass: k => { const f = k.rnd(.9, 1.15); k.noise(0, .012, 5200 * f, .4, { q: 2, p: 3 }); k.tone(2500 * f, 0, .07, { v: .06 }); k.noise(0, .035, 800 * f, .5, { q: 1.2, p: 4 }); },
-  plas: k => { k.noise(0, .014, 3000, .5, { q: 1.4, p: 3 }); k.noise(0, .05, 760 * k.rnd(.9, 1.1), .8, { q: 1.4, p: 4 }); },
-  lift: k => k.noise(0, .05, 1500, .1, { q: .8, swell: 1 }), tick: k => k.noise(0, .012, 2600, .13, { q: 1.4, p: 3 }), rattle: k => { k.noise(0, .02, 1700 * k.rnd(.8, 1.3), .3, { q: 1.2, p: 3 }); k.noise(.03, .02, 1200 * k.rnd(.8, 1.3), .25, { q: 1.2, p: 3 }); },
-  sticks: k => { [.24, .3, .37, .45, .56, .6, .72, .8, .9, 1.02].forEach((t, i) => { const v = 1 - i * .085, f = k.rnd(.8, 1.25); k.noise(t, .012, 2700 * f, .5 * v, { q: 1, p: 3 }); k.noise(t, .06, 820 * f, 1.1 * v, { q: 2, p: 4 }); k.tone(560 * f, t, .05, { v: .07 * v }); }); },
-  flick: k => { k.noise(0, .012, 3600, .6, { q: 1.2, p: 3 }); k.noise(0, .04, 900, .8, { q: 1.2, p: 4 }); }, splash: k => { k.noise(0, .4, 900, .5, { to: 2600, q: .7, swell: 1 }); [0, .08, .15].forEach((t, i) => k.tone(300 + i * 90, .1 + t, .12, { to: 700 + i * 90, v: .08 })); },
-});
+/* 고전게임 소리: 모두 계산으로 만듦. 휴대폰 스피커에서도 또렷하게 들리도록 높은 음과 울림을 함께 넣음 */
+{ const L = (k, v) => { k.vol.gain.value = v; }, hit = (k, t, f, v = 1, ring = .07) => { k.noise(t, .009, f * 3.2, v * .9, { q: 1, p: 3 }); k.noise(t, .045, f, v * 1.5, { q: 2.2, p: 4 }); k.tone(f * .9, t, ring, { w: 'triangle', v: v * .22, cut: f * 3 }); k.noise(t, .07, f * .32, v * 1.2, { w: 'lowpass', p: 4 }); };
+  SND.def({
+    tok: k => { L(k, 2.6); hit(k, 0, k.rnd(820, 980)); },                                   // 나무 말을 나무판에
+    stone: k => { L(k, 2.8); const f = k.rnd(.95, 1.06); hit(k, 0, 1500 * f, 1, .05); k.tone(3100 * f, 0, .035, { v: .12 }); },   // 바둑돌 딱
+    puck: k => { L(k, 2.6); const f = k.rnd(.95, 1.06); hit(k, 0, 1150 * f, 1, .06); k.tone(2300 * f, 0, .04, { v: .07 }); },
+    glass: k => { L(k, 2.4); const f = k.rnd(.9, 1.15); k.noise(0, .01, 5200 * f, .6, { q: 2, p: 3 }); k.tone(2500 * f, 0, .09, { v: .12 }); k.tone(3900 * f, 0, .05, { v: .05 }); k.noise(0, .035, 900 * f, .7, { q: 1.2, p: 4 }); },
+    plas: k => { L(k, 2.6); const f = k.rnd(.93, 1.08); k.noise(0, .012, 3400 * f, .7, { q: 1.4, p: 3 }); k.noise(0, .05, 1250 * f, 1.2, { q: 2, p: 4 }); k.tone(1250 * f, 0, .05, { w: 'triangle', v: .14 }); },
+    fall: k => { L(k, 2.6); [0, .11, .17].forEach((t, i) => { const v = [1, .45, .2][i]; k.noise(t, .012, 3000, .7 * v, { q: 1.4, p: 3 }); k.noise(t, .055, 1050, 1.3 * v, { q: 2, p: 4 }); k.tone(1050, t, .06, { w: 'triangle', v: .16 * v }); }); },   // 사목 말이 떨어져 통통
+    lift: k => { L(k, 2); k.noise(0, .06, 1900, .3, { to: 2900, q: .8, swell: 1 }); }, tick: k => { L(k, 2); k.noise(0, .012, 2600, .3, { q: 1.4, p: 3 }); },
+    slide: k => { L(k, 2); k.noise(0, .16, 1100, .3, { to: 1700, q: .8, swell: 1 }); },
+    take: k => { L(k, 1.5); hit(k, 0, 1350, .9, .05); hit(k, .075, 900, 1, .07); },          // 말을 잡을 때 딱딱
+    rattle: k => { L(k, 2.4); [0, .035].forEach(t => k.noise(t, .022, 1900 * k.rnd(.7, 1.3), .55, { q: 1.5, p: 3 })); },
+    sticks: k => { L(k, 1.5); [.24, .3, .37, .45, .56, .6, .72, .8, .9, 1.02].forEach((t, i) => { const v = 1 - i * .085, f = k.rnd(.8, 1.25); k.noise(t, .012, 2700 * f, .5 * v, { q: 1, p: 3 }); k.noise(t, .06, 820 * f, 1.1 * v, { q: 2, p: 4 }); k.tone(560 * f, t, .05, { v: .07 * v }); }); },
+    flick: k => { L(k, 2.8); k.noise(0, .012, 3600, .9, { q: 1.2, p: 3 }); k.noise(0, .05, 1300, 1.2, { q: 1.6, p: 4 }); k.noise(.02, .22, 800, .3, { to: 1500, q: .7, swell: 1 }); },
+    pocket: k => { L(k, 2.4); [0, .09, .16].forEach((t, i) => k.noise(t, .09, 420 - i * 70, 1.4 - i * .4, { w: 'lowpass', p: 3 })); k.tone(230, 0, .2, { to: 90, v: .35 }); },   // 구멍에 쏙
+    splash: k => { L(k, .9); k.noise(0, .4, 900, .5, { to: 2600, q: .7, swell: 1 }); [0, .08, .15].forEach((t, i) => k.tone(300 + i * 90, .1 + t, .12, { to: 700 + i * 90, v: .08 })); },
+    check: k => { L(k, 1.3); [[880, 0], [880, .13], [1175, .26]].forEach(([f, a]) => k.tone(f, a, .2, { w: 'triangle', v: .22, cut: 3600 })); },   // 체크, 장군
+    get: k => { L(k, 1.2); [[784, 0], [1047, .08], [1319, .16]].forEach(([f, a]) => k.tone(f, a, .24, { v: .17 })); }, uh: k => { L(k, 1.2); [[392, 0], [311, .15]].forEach(([f, a]) => k.tone(f, a, .24, { w: 'triangle', v: .22, cut: 1500 })); },
+  });
+}
