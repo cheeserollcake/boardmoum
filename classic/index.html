@@ -1,0 +1,75 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>고전게임 - 보드게임 모음</title><meta name="description" content="체스, 바둑, 장기, 윷놀이 같은 고전 보드게임 모음">
+<link rel="icon" href="../favicon.ico?v=1228-1900" sizes="32x32">
+<link rel="icon" href="../common/icons/favicon.svg?v=1228-1900" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../common/icons/apple-touch-icon.png?v=1228-1900">
+<link rel="manifest" href="../manifest.webmanifest?v=1228-1900">
+<script src="../common/app.js?v=1228-1900"></script>
+<link rel="stylesheet" href="../common/style.css?v=1228-1900">
+<style>
+body{min-height:100dvh}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1120px;margin:auto;padding:26px 18px 18px}
+#set{min-height:40px;padding:6px 16px;font-size:15px;font-weight:600;border-radius:12px;flex:none}
+header h1{font-size:clamp(30px,7vw,44px)}
+main{max-width:1120px;margin:auto;padding:6px 18px 48px;display:grid;gap:26px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+.game{display:block;position:relative;color:var(--ink);text-decoration:none;padding:10px;transition:transform .15s}
+.game:hover{transform:translateY(-4px)}.game:active{transform:var(--lift)}
+.game svg,.game img{display:block;width:100%;aspect-ratio:400/244;object-fit:cover;background:var(--art);border-radius:calc(var(--r) - 8px)}
+.game div{padding:14px 18px 16px;border-radius:calc(var(--r) - 12px)}
+.game h2{font-size:27px;margin-bottom:2px}
+.game p{color:var(--mute)}
+/* 글래스: 그림 위에 유리판이 겹침 */
+[data-design=glass] .game div{position:relative;margin:-62px 10px 10px;background:rgba(255,255,255,.52);border:var(--edge);box-shadow:var(--sh);-webkit-backdrop-filter:blur(12px) saturate(1.5);backdrop-filter:blur(12px) saturate(1.5)}
+/* 클레이: 그림이 말랑한 판 안에 눌려 들어감 */
+[data-design=clay] .game svg,[data-design=clay] .game img{box-shadow:var(--field-sh);aspect-ratio:400/244}[data-design=clay] .blob{display:none}
+[data-design=clay] .game div{padding-top:16px}
+.game small{font-weight:700;font-size:14px;color:var(--blue)}
+#kinds{display:flex;gap:8px;overflow-x:auto;max-width:1120px;margin:auto;padding:4px 18px 16px;scrollbar-width:none}#kinds button{flex:none;min-height:44px;padding:4px 16px;border:var(--edge);border-radius:var(--rs);background:var(--surf);box-shadow:var(--sh);font-weight:700}#kinds [aria-pressed=true]{background:var(--on);color:#fff}
+@media(max-width:560px){main{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:4px 12px 36px}#kinds{padding:4px 12px 14px}.game{padding:6px}.game div{padding:9px 9px 10px}.game h2{font-size:18px}.game p{font-size:13.5px;line-height:1.4}.game small{font-size:13px}[data-design=glass] .game div{margin:-30px 4px 4px}}
+
+.game h2{font-size:24px}.game small{color:var(--mute)}
+header{justify-content:flex-start}header h1{font-size:clamp(26px,6vw,40px)}#home{min-height:44px;padding:6px 16px;font-size:16px;font-weight:700;border-radius:12px;flex:none}
+.intro{max-width:1120px;margin:-6px auto 14px;padding:0 18px;color:var(--mute)}
+@media(max-width:560px){.intro{padding:0 12px}.game h2{font-size:18px}}
+</style></head><body>
+<header><button class="btn sub" id="home">홈페이지로</button><h1>고전게임</h1></header>
+<p class="intro">말을 손으로 집어 들고, 끌어서, 내려놓으세요. 진짜 판에서 하는 것처럼 움직여요.</p>
+<nav id="kinds" aria-label="놀이 종류"></nav>
+<main id="games"></main>
+<script>
+/* 고전게임 목록. 규칙과 모양은 g1.js, g2.js, g3.js에 있음 */
+const GAMES = [
+  ["chess","체스","말 싸움","2","여섯 가지 말로 상대 킹을 잡아요. 전 세계가 즐기는 두뇌 놀이."],
+  ["janggi","장기","말 싸움","2","차, 포, 마, 상으로 상대 궁을 노려요. 우리나라의 전략 놀이."],
+  ["baduk","바둑","땅·돌","2","돌로 집을 짓고 상대 돌을 둘러싸 따내요. 4천 년 된 놀이."],
+  ["omok","오목","한 줄 놓기","2","돌 다섯 개를 먼저 한 줄로 이으면 이겨요."],
+  ["yut","윷놀이","주사위·윷","2~4","윷을 던져 말 네 개를 먼저 내보내요. 잡고, 업고, 지름길로!"],
+  ["othello","오셀로","땅·돌","2","상대 돌을 양쪽에서 끼우면 내 색으로 뒤집혀요. 리버시라고도 해요."],
+  ["gonu","고누","떼기","2","땅바닥에 그려 하던 우리 놀이. 네 가지 말판을 골라요."],
+  ["fanorona","파노로나","말 싸움","2","다가가거나 물러나며 한 줄을 통째로 잡아요. 마다가스카르의 국민 놀이."],
+  ["checkers","체커","말 싸움","2","대각선으로 뛰어넘어 상대 말을 잡아요. 끝까지 가면 왕이 돼요."],
+  ["backgammon","백개먼","주사위·윷","2","주사위 두 개로 말 열다섯 개를 집까지 몰고 와요. 우리나라 쌍륙의 사촌."],
+  ["mancala","만칼라","셈·추리","2","한 구덩이의 씨앗을 모두 집어 한 알씩 뿌려요. 아프리카의 셈 놀이."],
+  ["four","사목","한 줄 놓기","2","세워 둔 판에 말을 떨어뜨려 네 개를 이어요."],
+  ["morris","나인 멘스 모리스","떼기","2","세 개를 나란히 놓으면 상대 말을 떼어 내요. 중세 유럽의 놀이."],
+  ["diamond","다이아몬드 게임","길 잇기","2~6","이웃 말을 징검다리 삼아 폴짝폴짝! 별 모양 판을 먼저 건너요."],
+  ["hex","헥스","길 잇기","2","벌집 판에서 마주 보는 두 변을 먼저 이어요. 비기는 일이 절대 없어요."],
+  ["tafl","네파타플","말 싸움","2","왕을 구석으로 탈출시켜라! 바이킹이 즐기던 비대칭 대결."],
+  ["fox","여우와 거위","말 싸움","2","여우 한 마리와 거위 열세 마리의 쫓고 쫓기는 대결."],
+  ["ur","우르의 게임","주사위·윷","2","4600년 전 메소포타미아 왕릉에서 나온 경주. 점토판으로 규칙을 되살렸어요."],
+  ["senet","세네트","주사위·윷","2","투탕카멘도 즐긴 5000년 전 이집트 놀이. 학자들이 추정한 규칙으로 해요."],
+  ["carrom","까롬","손끝","2","손끝으로 튕겨 네 귀퉁이 구멍에 넣어요. 인도의 국민 놀이."],
+  ["battleship","배틀쉽","셈·추리","2","숨은 함대를 찾아라! 좌표를 짚어 상대 배를 모두 침몰시켜요."],
+  ["dots","점과 상자","땅·돌","2~4","점 사이에 막대를 놓아 상자를 먼저 닫아요."],
+  ["nim","님","셈·추리","2","한 줄에서 원하는 만큼! 마지막 성냥개비를 피해요."],
+  ["ttt","틱택토","한 줄 놓기","2","세 개를 한 줄로! 가장 짧고 빠른 두뇌 놀이."]
+];
+const KINDS = ['전체', ...new Set(GAMES.map(g => g[2]))], esc = BG.esc;
+function show(kind) {
+  if (!KINDS.includes(kind)) kind = '전체'; BG.save('bg.ckind', kind);
+  document.getElementById('kinds').innerHTML = KINDS.map(k => `<button data-k="${k}" aria-pressed="${k === kind}">${k}</button>`).join('');
+  document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => show(b.dataset.k));
+  document.getElementById('games').innerHTML = GAMES.filter(g => kind === '전체' || g[2] === kind).map(([k, t, , n, x]) => `<a class="game surf" href="play.html?g=${k}"><img src="img/${k}.jpg?v=${BG.version}" alt="" loading="lazy"><div><h2>${t}</h2><p>${esc(x)}</p><small>${n}명</small></div></a>`).join('');
+}
+show(BG.load('bg.ckind', '전체')); BG.forget(); BG.guardHome(document.getElementById('home'));
+</script></body></html>

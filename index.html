@@ -1,11 +1,11 @@
 <!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>보드게임 모음</title><meta name="description" content="기기를 돌려 가며 함께 하는 보드게임 모음">
-<link rel="icon" href="favicon.ico?v=1227-2130" sizes="32x32">
-<link rel="icon" href="common/icons/favicon.svg?v=1227-2130" type="image/svg+xml">
-<link rel="apple-touch-icon" href="common/icons/apple-touch-icon.png?v=1227-2130">
-<link rel="manifest" href="manifest.webmanifest?v=1227-2130">
-<script src="common/app.js?v=1227-2130"></script>
-<link rel="stylesheet" href="common/style.css?v=1227-2130">
+<link rel="icon" href="favicon.ico?v=1228-1900" sizes="32x32">
+<link rel="icon" href="common/icons/favicon.svg?v=1228-1900" type="image/svg+xml">
+<link rel="apple-touch-icon" href="common/icons/apple-touch-icon.png?v=1228-1900">
+<link rel="manifest" href="manifest.webmanifest?v=1228-1900">
+<script src="common/app.js?v=1228-1900"></script>
+<link rel="stylesheet" href="common/style.css?v=1228-1900">
 <style>
 body{min-height:100dvh}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1120px;margin:auto;padding:26px 18px 18px}
@@ -14,14 +14,14 @@ header h1{font-size:clamp(30px,7vw,44px)}
 main{max-width:1120px;margin:auto;padding:6px 18px 48px;display:grid;gap:26px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
 .game{display:block;position:relative;color:var(--ink);text-decoration:none;padding:10px;transition:transform .15s}
 .game:hover{transform:translateY(-4px)}.game:active{transform:var(--lift)}
-.game svg{display:block;width:100%;background:var(--art);border-radius:calc(var(--r) - 8px)}
+.game svg,.game img{display:block;width:100%;aspect-ratio:400/244;object-fit:cover;background:var(--art);border-radius:calc(var(--r) - 8px)}
 .game div{padding:14px 18px 16px;border-radius:calc(var(--r) - 12px)}
 .game h2{font-size:27px;margin-bottom:2px}
 .game p{color:var(--mute)}
 /* 글래스: 그림 위에 유리판이 겹침 */
 [data-design=glass] .game div{position:relative;margin:-62px 10px 10px;background:rgba(255,255,255,.52);border:var(--edge);box-shadow:var(--sh);-webkit-backdrop-filter:blur(12px) saturate(1.5);backdrop-filter:blur(12px) saturate(1.5)}
 /* 클레이: 그림이 말랑한 판 안에 눌려 들어감 */
-[data-design=clay] .game svg{box-shadow:var(--field-sh);aspect-ratio:400/244}[data-design=clay] .blob{display:none}
+[data-design=clay] .game svg,[data-design=clay] .game img{box-shadow:var(--field-sh);aspect-ratio:400/244}[data-design=clay] .blob{display:none}
 [data-design=clay] .game div{padding-top:16px}
 .game small{font-weight:700;font-size:14px;color:var(--blue)}
 #kinds{display:flex;gap:8px;overflow-x:auto;max-width:1120px;margin:auto;padding:4px 18px 16px;scrollbar-width:none}#kinds button{flex:none;min-height:44px;padding:4px 16px;border:var(--edge);border-radius:var(--rs);background:var(--surf);box-shadow:var(--sh);font-weight:700}#kinds [aria-pressed=true]{background:var(--on);color:#fff}
@@ -30,10 +30,11 @@ main{max-width:1120px;margin:auto;padding:6px 18px 48px;display:grid;gap:26px;gr
 <header><h1>보드게임 모음</h1><button class="btn sub" id="set">설정</button></header>
 <nav id="kinds" aria-label="게임 종류"></nav>
 <main id="games"></main>
-<script src="common/art.js?v=1227-2130"></script>
+<script src="common/art.js?v=1228-1900"></script>
 <script>
 /* 새 게임은 이 목록에 한 줄, common/art.js에 그림 하나를 추가하면 버튼이 생깁니다 */
 const GAMES = [
+  { name: '고전게임', key: 'classic', kind: '고전', n: '1~6', text: '체스, 바둑, 장기, 윷놀이처럼 오래 사랑받은 놀이 24가지를 모았어요. 말을 손으로 집어 옮겨요.' },
   { name: '모자이크', key: 'mosaic', kind: '말', n: '2~12', text: '여섯 조각으로 나뉜 스케치북에 돌아가며 그림을 그리고 비밀코드를 맞혀요.' },
   { name: '저스트원', key: 'justone', kind: '말', n: '3~8', text: '서로 겹치지 않게 힌트를 써서 술래가 단어를 맞히게 도와요.' },
   { name: '텔레스트레이션', key: 'telestration', kind: '말', n: '3~12', text: '그림과 답을 번갈아 전하면 처음 단어가 어떻게 바뀔까요?' },
@@ -91,12 +92,12 @@ const GAMES = [
   { name: '더마인드', key: 'themind', kind: '협력', n: '2~6', text: '말없이 눈치로 작은 숫자부터 차례대로 내요.' },
   { name: '스페이스크루', key: 'spacecrew', kind: '협력', n: '3~5', text: '말없이 협력해 맡은 카드를 꼭 맞는 사람이 따요.' },
 ];
-const KINDS = { 전체: '전체', 말: '말·그림', 카드: '카드', 주사위: '주사위·숫자', 전략: '전략', 수학: '수학', 속임수: '속임수·추리', 협력: '협력' };
+const KINDS = { 전체: '전체', 고전: '고전게임', 말: '말·그림', 카드: '카드', 주사위: '주사위·숫자', 전략: '전략', 수학: '수학', 속임수: '속임수·추리', 협력: '협력' };
 function show(kind) {
   if (!KINDS[kind]) kind = '전체'; BG.save('bg.kind', kind);
   document.getElementById('kinds').innerHTML = Object.entries(KINDS).map(([k, t]) => `<button data-k="${k}" aria-pressed="${k === kind}">${t}</button>`).join('');
   document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => show(b.dataset.k));
-  document.getElementById('games').innerHTML = GAMES.filter(g => kind === '전체' || g.kind === kind).map(g => `<a class="game surf" href="${g.key}/index.html">${ART[g.key]}<div><h2>${g.name}</h2><p>${g.text}</p><small>${g.n}명</small></div></a>`).join('');
+  document.getElementById('games').innerHTML = GAMES.filter(g => kind === '전체' || g.kind === kind).map(g => `<a class="game surf" href="${g.key}/index.html">${g.key === 'classic' ? `<img src="classic/img/chess.jpg?v=${BG.version}" alt="">` : ART[g.key]}<div><h2>${g.name}</h2><p>${g.text}</p><small>${g.n}명</small></div></a>`).join('');
 }
 show(BG.load('bg.kind', '전체')); BG.forget();   // 홈에 오면 하던 게임은 지움
 document.getElementById('set').onclick = BG.openSettings;

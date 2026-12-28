@@ -98,7 +98,7 @@ const HELP = (() => {
   const josa = s => s.replace(/(.)(<\/b>)?\{(.)(.)?\}/g, (m, c, b = '', x) => { const k = c.charCodeAt(0) - 44032, n = '013678'.includes(c), bat = k >= 0 ? k % 28 > 0 : /\d/.test(c) ? n : false; return c + b + (x === '을' ? bat ? '을' : '를' : x === '이' ? bat ? '이' : '' : ''); });
   const SEED = { id: 'help', lv: 5, sk: 12 };
   function make(game, G, id, i, ids, M) {
-    const key = game.key, br = window.BOT?.[key], P = S[key]; let r = null; if (!P || !br) return null; B.as(SEED, 'help');
+    const key = game.key, br = window.BOT?.[key], P = game.hint || S[key]; let r = null; if (!P || !br) return null; B.as(SEED, 'help');
     try { const a = br.act(G, i, M, { id, g: game, ids }), f = a && P[a.do]; if (f) { const t = f(a, G, i); r = { a: JSON.stringify(a).length < 400 ? a : { do: a.do }, t: josa(t) }; } } catch { r = null; } return r;
   }
   /* 추천 행동에 해당하는 단추와 카드 찾기: 행동이 그대로 적힌 단추가 있으면 그것, 없으면 골라야 할 카드들 */

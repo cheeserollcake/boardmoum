@@ -85,6 +85,7 @@ function playGame(game) {
      AUTO: 단계가 시작되고 15초(값은 대신 할 행동, null이면 게임의 건너뛰기). LATE: 모두 함께 고르는 단계. 절반이 넘게 마친 뒤 15초 동안 아무도 더 하지 않으면 남은 사람의 몫을 컴퓨터가 고름 */
   const AUTO = { chameleon: { look: { do: 'seen' } }, fakeartist: { look: { do: 'seen' } }, decrypto: { look: { do: 'seen' } }, dalmuti: { open: { do: 'ok' }, pick: null, rev: { do: 'rev' } }, themind: { look: { do: 'ok' }, ready: { do: 'ok' } }, chickenchacha: { up: { do: 'ok' } }, blitz: { flip: { do: 'flip' } }, fivesec: { ready: { do: 'go' } }, deepsea: { go: { do: 'go' } }, owlsecret: { roll: { do: 'roll' } }, schoolclue: { done: { do: 'end' } }, scout: { side: { do: 'side' } }, tichu: { grand: { do: 'grand' } }, sweetspicy: { ask: { do: 'ok' } }, raon: { topic: null }, justone: { check: null } };
   const LATE = { codenames: ['team', 'guess'], soclover: ['solve'], jinxo: ['check'], crossing: ['pick'], skullking: ['bid'], forsale: ['sell'], skull: ['first'], parade: ['pick'], tichu: ['swap'], telestration: ['word'], wavelength: ['dial'], dalmuti: ['tax'] };
+  if (game.auto) AUTO[game.key] = game.auto;
   let vs = { k: '', t: 0, n: 0, ep: 0, lab: '' };
   const kindOf = G => { if (!G || S.local) return ''; const g = game.key, st = G.up && g === 'chickenchacha' ? 'up' : G.stage; return VOTING[g]?.includes(st) && (st !== 'check' || G.vt) ? 'v' : AUTO[g] && st in AUTO[g] && !G.until ? 'a' : LATE[g]?.includes(st) && !G.until ? 'l' : ''; };
   /* 지금 기다리는 사람. 코드네임 넘기기와 쏘클로버 확인하기는 한 사람이라도 누른 뒤부터 */
@@ -304,20 +305,21 @@ function playGame(game) {
     toParent({ sim: 'stage', turn: V.mine && !V.over, who: V.over ? '끝' : V.mine ? '할 일 있음' : '기다리는 중' });
     scoreBar(V); if (window.playSound) listen(S.host ? S.snd : S.room.snd, V);
     const sig = who + JSON.stringify(V); if (sig === last) return;
-    const api = { me: who, host: S.host, local: !!S.local, esc, send: a => { sentT = Date.now(); send(a); }, pad, show, padInk: k => S.pads[k] || [], toast, redraw: () => { last = ''; draw(); }, mem: S.mem ||= {} };
+    const api = { me: who, host: S.host, local: !!S.local, esc, send: a => { sentT = Date.now(); send(a); }, pad, show, padInk: k => S.pads[k] || [], toast, redraw: () => { last = ''; draw(); }, mem: S.mem ||= {}, skip: S.host && !SIM && !S.vs && !S.local && pend().some(id => id !== me.id && !isCom(id)) ? () => { pend().filter(id => id !== me.id && !isCom(id)).forEach(id => game.skip(S.G, id)); changed(); } : null };
     // patch: 화면을 새로 그리지 않고 바뀐 곳만 고칠 수 있으면 true. 글을 쓰던 칸이 그대로 남음
-    if (last && app.dataset.k === who + '|' + (V.k ?? '') && game.patch?.(app, V, api)) { last = sig; return; }
+    if (last && app.dataset.k === who + '|' + (V.k ?? '') && game.patch?.(app, V, api)) { last = sig; if (game.stay) fin(V, game.stay()); return; }
     if (typing() && last && Date.now() - sentT > 5000 && V.k !== undefined && app.dataset.k === who + '|' + V.k) { dirty = true; return; }
     if (composing && V.k !== undefined && app.dataset.k === who + '|' + V.k) { dirty = true; return; }
     const kept = {}, same = app.dataset.k === who + '|' + (V.k ?? ''); if (same) app.querySelectorAll('input[id],textarea[id]').forEach(i => kept[i.id] = i.value);
     app.classList.toggle('still', drawn === JSON.stringify(V)); drawn = JSON.stringify(V);   // 고르기만 한 때에는 나타나는 움직임을 되풀이하지 않음
     const foc = document.activeElement?.id, top = same ? app.scrollTop : 0; last = sig; app.dataset.k = who + '|' + (V.k ?? '');
     const others = V.quiet && !V.nxAll ? [] : V.wait.filter(x => !(V.mine && V.wait.length === 1));
-    const mv = (S.host ? S.mv : S.room.mv) || null, MI = S.order?.length ? S.order.findIndex(p => p.id === who) : V.me ?? 0, ev = mv && mv.n !== mvSeen ? mv : null; mvSeen = mv?.n || 0; if (app.querySelector('.g')) MOTION.before(app, V.me ?? MI);
-    if (!(V.over && game.keepEnd && app.querySelector('.g'))) app.innerHTML = `<div class="g">${game.html(V, api)}${V.over ? game.noFin ? overHtml() : '' : others.length && !S.local ? `<div class="wait"><span>기다리는 사람: ${others.map(esc).join(', ')}</span>${S.host && !S.vs && pend().some(id => id !== me.id && !isCom(id)) ? '<button class="txt" id="skip">응답이 없으면 건너뛰기</button>' : ''}</div>` : ''}</div>`;
+    const mv = (S.host ? S.mv : S.room.mv) || null, MI = S.order?.length ? S.order.findIndex(p => p.id === who) : V.me ?? 0, ev = mv && mv.n !== mvSeen ? mv : null; mvSeen = mv?.n || 0; if (!game.stay && app.querySelector('.g')) MOTION.before(app, V.me ?? MI);
+    if (!(V.over && game.keepEnd && app.querySelector('.g'))) app.innerHTML = `<div class="g">${game.html(V, api)}${V.over ? game.noFin ? overHtml() : '' : others.length && !S.local && !game.stay ? `<div class="wait"><span>기다리는 사람: ${others.map(esc).join(', ')}</span>${S.host && !S.vs && pend().some(id => id !== me.id && !isCom(id)) ? '<button class="txt" id="skip">응답이 없으면 건너뛰기</button>' : ''}</div>` : ''}</div>`;
     for (const id in kept) { const i = document.getElementById(id); if (i && !i.value) i.value = kept[id]; }
     game.wire?.(app, V, api);
     if (V.nxAll) { const b = $(`#next, [data-a*='"do":"next"']`), [did, k, n] = V.nxAll; if (b) { b.disabled = did; b.textContent = `${did ? '눌렀어요' : b.textContent} (${k}/${n}명)`; b.insertAdjacentHTML('afterend', '<p class="mute" data-rest>모두 누르면 넘어가요.</p>'); } }
+    if (game.stay) { fin(V, game.stay()); return clock(); }
     if (V.over && !game.noFin) { app.querySelectorAll('.g button,.g input,.g textarea').forEach(b => b.disabled = true); if (V.endV) { const h = app.querySelector('.tb-h'); if (h) h.innerHTML = '<h2>게임이 끝났어요</h2>'; } } HELP.show(app, V, game.key); FRAME(app, { key: game.key, n: V.ppl?.length || V.P?.length, mode: V.mode ?? V.pl }); app.scrollTop = top; if (same && foc && kept[foc] !== undefined) setTimeout(() => { const i = document.getElementById(foc); if (i && !typing()) i.focus({ preventScroll: true }); }, 70);   // 바로 옮기면 자판이 앞에 쓰던 글자를 기억한 채 이어 써서, 잠깐 쉬었다가 새로 엶
     if ($('#again')) { $('#again').onclick = start; $('#lob').onclick = toLobby; }
     if ($('#skip')) $('#skip').onclick = async () => { const rest = resting(), rn = S.nx?.a ? JSON.stringify(S.nx.a) : '', P = pend().filter(id => id !== me.id && !isCom(id)); if (P.length && await BG.confirm('건너뛸까요?', `${names(P).join(', ')} 님의 차례를 넘겨요.`, '건너뛰기')) { if (rest !== resting() || rest && rn && S.nx?.a && rn !== JSON.stringify(S.nx.a)) return; P.forEach(id => { if (rest) resting() && ready(id); else if (game.pending(S.G).includes(id)) game.skip(S.G, id); }); changed(); } };
@@ -402,7 +404,7 @@ function playGame(game) {
   }
   $('#out').onclick = askLeave;
   if (SIM) return simBoot();
-  if (!game.demo) BG.guardHome($('#home'), { playing: () => !!S && (!S.setup || !!split.stop), reset: async () => { const s = S, n = net; S = null; persist(); if (n && s) { await n.send(s.host ? { t: 'end' } : { t: 'bye', id: me.id }); await new Promise(r => setTimeout(r, 250)); } } });
+  if (!game.demo) BG.guardHome($('#home'), { playing: () => !!S && (!S.setup || !!split.stop), reset: async () => { const s = S, n = net; S = null; persist(); if (n && s) { await n.send(s.host ? { t: 'end' } : { t: 'bye', id: me.id }); await new Promise(r => setTimeout(r, 250)); } } }, game.home);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S && net) S.host ? push() : hello(); });
   const old = BG.kept(KEY), want = cleanCode(decodeURIComponent(location.hash.slice(1)));
   if (!game.demo && old && (old.local || old.vs || old.code) && Date.now() - old.at < 6 * 3600e3 && (!want || want === old.code)) { S = old; if (!S.host) S.q ||= []; S.local || S.vs ? status(0) : connect(); draw(); } else menu();
